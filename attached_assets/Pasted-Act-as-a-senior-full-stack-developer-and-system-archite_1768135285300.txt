@@ -1,0 +1,107 @@
+Act as a senior full-stack developer and system architect.
+
+I want to build a production-ready, multi-user Work Tracker web application for teams, hosted on Replit, with persistent storage and real-time synchronization across devices.
+
+Goal
+
+The app should allow teams to create, assign, monitor, update, delete, import, and export tasks in a single shared system, where changes are instantly reflected for all users and never lost on refresh.
+
+Core Features
+1. Task Creation & Structure
+
+Each task must contain the following fields:
+
+Task ID (auto-generated, unique)
+
+Task Name (required)
+
+Task Category (dropdown + custom category support)
+
+Assigned By (text / user name)
+
+Assigned To (text / user name)
+
+Task Status (Pending, In Progress, Completed)
+
+Assigned Date
+
+Due Date
+
+Task Description (long text)
+
+2. Task Management
+
+Users can:
+
+Add new tasks
+
+Edit existing tasks
+
+Update task status
+
+Reassign tasks
+
+Delete tasks (with confirmation)
+
+Deleted tasks must be permanently removed from the database
+
+Edited tasks must update everywhere instantly
+
+3. Real-Time Synchronization
+
+Any task created, updated, or deleted by one user must:
+
+Reflect instantly on all connected devices
+
+Stay consistent across reloads
+
+Use Supabase Realtime (or equivalent) to listen to database changes
+
+4. Data Persistence
+
+All task data must be stored in a real database, not local storage
+
+Data must persist even after:
+
+Page reload
+
+Browser close
+
+Multiple users accessing simultaneously
+
+5. Import & Export
+Export:
+
+Users can download all visible tasks as a CSV file
+
+CSV should be fully compatible with Google Sheets
+
+Import:
+
+Users can upload a CSV file
+
+CSV columns should map correctly to task fields
+
+Imported tasks should be saved permanently
+
+Imported data should auto-sync to all users
+
+6. User Interface
+
+Clean, simple, professional UI
+
+Task list displayed in a table format
+
+Columns should be:
+
+Sortable
+
+Filterable (by status, category, assigned to)
+
+Visual indicators for:
+
+Completed tasks
+
+Overdue tasks
+
+Forms should be simple and error-safe
