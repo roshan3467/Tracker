@@ -1,0 +1,285 @@
+import { Sidebar } from "@/components/layout/Sidebar";
+import { useTasks, useDeleteTask, useImportTasks } from "@/hooks/use-tasks";
+import { TaskDialog } from "@/components/tasks/TaskDialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { 
+  DropdownMenu, 
+  DropdownMenuContent, 
+  DropdownMenuItem, 
+  DropdownMenuTrigger 
+} from "@/components/ui/dropdown-menu";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Plus, MoreVertical, Search, Download, Upload, Filter, Calendar as CalendarIcon, Loader2 } from "lucide-react";
+import { useState, useRef } from "react";
+import { format } from "date-fns";
+import Papa from "papaparse";
+import { useToast } from "@/hooks/use-toast";
+import { type Task } from "@shared/schema";
+
+export default function TaskList() {
+  const [search, setSearch] = useState("");
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | undefined>(undefined);
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+
+  const { data: tasks, isLoading } = useTasks();
+  const deleteTask = useDeleteTask();
+  const importTasks = useImportTasks();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
+
+  const handleEdit = (task: Task) => {
+    setEditingTask(task);
+    setIsDialogOpen(true);
+  };
+
+  const handleDelete = async (id: number) => {
+    if (confirm("Are you sure you want to delete this task?")) {
+      await deleteTask.mutateAsync(id);
+    }
+  };
+
+  const handleExport = () => {
+    if (!tasks) return;
+    const csv = Papa.unparse(tasks.map(({ id, assignedToId, assignedById, ...t }) => ({
+      ...t,
+      dueDate: t.dueDate ? new Date(t.dueDate).toISOString() : ""
+    })));
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+    link.setAttribute("download", "tasks_export.csv");
+    link.click();
+  };
+
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      complete: async (results) => {
+        try {
+          // Transform CSV data to match InsertTask schema
+          // Simple mapping - assumes CSV headers match schema keys mostly
+          const parsedTasks = results.data.map((row: any) => ({
+            title: row.title || "Untitled Task",
+            description: row.description,
+            category: row.category || "Work",
+            status: row.status || "pending",
+            priority: row.priority || "medium",
+            dueDate: row.dueDate ? new Date(row.dueDate) : undefined
+          }));
+          
+          await importTasks.mutateAsync(parsedTasks);
+        } catch (err) {
+          console.error("Import error", err);
+          toast({
+            title: "Import Error",
+            description: "Failed to parse CSV file. Check format.",
+            variant: "destructive"
+          });
+        }
+        // Reset input
+        if (fileInputRef.current) fileInputRef.current.value = "";
+      }
+    });
+  };
+
+  const filteredTasks = tasks?.filter(t => {
+    const matchesSearch = t.title.toLowerCase().includes(search.toLowerCase()) || 
+                          t.description?.toLowerCase().includes(search.toLowerCase());
+    const matchesCategory = categoryFilter ? t.category === categoryFilter : true;
+    return matchesSearch && matchesCategory;
+  });
+
+  return (
+    <div className="min-h-screen bg-background flex">
+      <Sidebar />
+      <main className="flex-1 md:ml-64 lg:ml-72 p-8 overflow-y-auto">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+          <div>
+            <h1 className="text-3xl font-bold font-heading">Tasks</h1>
+            <p className="text-muted-foreground mt-1">Manage and track your team's workload.</p>
+          </div>
+          
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={handleExport}>
+              <Download className="mr-2 h-4 w-4" /> Export
+            </Button>
+            <Button variant="outline" onClick={handleImportClick} disabled={importTasks.isPending}>
+              {importTasks.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />} 
+              Import
+            </Button>
+            <input 
+              type="file" 
+              ref={fileInputRef} 
+              className="hidden" 
+              accept=".csv" 
+              onChange={handleFileChange} 
+            />
+            <Button onClick={() => { setEditingTask(undefined); setIsDialogOpen(true); }}>
+              <Plus className="mr-2 h-4 w-4" /> New Task
+            </Button>
+          </div>
+        </div>
+
+        {/* Filters */}
+        <div className="flex gap-4 mb-6">
+          <div className="relative flex-1 max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input 
+              placeholder="Search tasks..." 
+              className="pl-9"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className={categoryFilter ? "bg-primary/10 border-primary text-primary" : ""}>
+                <Filter className="mr-2 h-4 w-4" /> 
+                {categoryFilter || "Category"}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem onClick={() => setCategoryFilter(null)}>All</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setCategoryFilter("Work")}>Work</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setCategoryFilter("Personal")}>Personal</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setCategoryFilter("Bug")}>Bug</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setCategoryFilter("Feature")}>Feature</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        {/* Tasks Table */}
+        <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/30 hover:bg-muted/30">
+                <TableHead>Title</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Priority</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Due Date</TableHead>
+                <TableHead className="w-[50px]"></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="h-24 text-center">
+                    <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
+                  </TableCell>
+                </TableRow>
+              ) : filteredTasks?.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
+                    No tasks found. Create one to get started!
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredTasks?.map((task) => (
+                  <TableRow key={task.id} className="group">
+                    <TableCell className="font-medium">
+                      <div>{task.title}</div>
+                      {task.description && (
+                        <div className="text-xs text-muted-foreground truncate max-w-[200px]">{task.description}</div>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge status={task.status} />
+                    </TableCell>
+                    <TableCell>
+                      <PriorityBadge priority={task.priority} />
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="font-normal">{task.category}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      {task.dueDate ? (
+                        <div className="flex items-center text-sm text-muted-foreground">
+                          <CalendarIcon className="mr-2 h-3 w-3" />
+                          {format(new Date(task.dueDate), "MMM d")}
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground/50 text-sm">-</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => handleEdit(task)}>Edit</DropdownMenuItem>
+                          <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(task.id)}>Delete</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </main>
+
+      <TaskDialog 
+        open={isDialogOpen} 
+        onOpenChange={setIsDialogOpen} 
+        task={editingTask}
+      />
+    </div>
+  );
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const styles: Record<string, string> = {
+    completed: "bg-green-100 text-green-700 border-green-200",
+    in_progress: "bg-indigo-100 text-indigo-700 border-indigo-200",
+    pending: "bg-slate-100 text-slate-700 border-slate-200",
+  };
+  const labels: Record<string, string> = {
+    completed: "Completed",
+    in_progress: "In Progress",
+    pending: "Pending",
+  };
+  return (
+    <Badge variant="outline" className={`${styles[status] || styles.pending} border font-medium`}>
+      {labels[status] || status}
+    </Badge>
+  );
+}
+
+function PriorityBadge({ priority }: { priority: string | null }) {
+  const p = priority || "medium";
+  const colors: Record<string, string> = {
+    urgent: "text-red-600 bg-red-50",
+    high: "text-orange-600 bg-orange-50",
+    medium: "text-blue-600 bg-blue-50",
+    low: "text-slate-600 bg-slate-50",
+  };
+  return (
+    <span className={`text-xs px-2 py-1 rounded-md font-medium capitalize ${colors[p]}`}>
+      {p}
+    </span>
+  );
+}
