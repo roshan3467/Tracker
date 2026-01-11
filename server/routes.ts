@@ -44,7 +44,12 @@ export async function registerRoutes(
         body.assignedById = user.claims.sub;
       }
 
-      const input = api.tasks.create.input.parse(body);
+      // Handle date coercion
+      const schema = api.tasks.create.input.extend({
+        dueDate: z.preprocess((val) => (typeof val === "string" ? new Date(val) : val), z.date().optional().nullable()),
+      });
+
+      const input = schema.parse(body);
       const task = await storage.createTask(input);
       res.status(201).json(task);
     } catch (err) {
@@ -60,7 +65,12 @@ export async function registerRoutes(
 
   app.patch(api.tasks.update.path, async (req, res) => {
     try {
-      const input = api.tasks.update.input.parse(req.body);
+      // Handle date coercion
+      const schema = api.tasks.update.input.extend({
+        dueDate: z.preprocess((val) => (typeof val === "string" ? new Date(val) : val), z.date().optional().nullable()),
+      });
+
+      const input = schema.parse(req.body);
       const task = await storage.updateTask(Number(req.params.id), input);
       if (!task) return res.status(404).json({ message: "Task not found" });
       res.json(task);
@@ -82,7 +92,13 @@ export async function registerRoutes(
 
   app.post(api.tasks.import.path, async (req, res) => {
     try {
-      const input = api.tasks.import.input.parse(req.body);
+      // Handle date coercion for bulk import
+      const itemSchema = api.tasks.create.input.extend({
+        dueDate: z.preprocess((val) => (typeof val === "string" ? new Date(val) : val), z.date().optional().nullable()),
+      });
+      const schema = z.array(itemSchema);
+
+      const input = schema.parse(req.body);
       
       // Auto-assign creator for bulk import too
       const user = req.user as any;
