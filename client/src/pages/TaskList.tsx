@@ -1,5 +1,5 @@
 import { Sidebar } from "@/components/layout/Sidebar";
-import { useTasks, useDeleteTask, useImportTasks } from "@/hooks/use-tasks";
+import { useTasks, useDeleteTask, useImportTasks, useUsers } from "@/hooks/use-tasks";
 import { TaskDialog } from "@/components/tasks/TaskDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +32,7 @@ export default function TaskList() {
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
 
   const { data: tasks, isLoading } = useTasks();
+  const { data: users } = useUsers();
   const deleteTask = useDeleteTask();
   const importTasks = useImportTasks();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -176,6 +177,8 @@ export default function TaskList() {
                 <TableHead>Status</TableHead>
                 <TableHead>Priority</TableHead>
                 <TableHead>Category</TableHead>
+                <TableHead>Assigned To</TableHead>
+                <TableHead>Assigned By</TableHead>
                 <TableHead>Due Date</TableHead>
                 <TableHead className="w-[50px]"></TableHead>
               </TableRow>
@@ -183,13 +186,13 @@ export default function TaskList() {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-24 text-center">
+                  <TableCell colSpan={7} className="h-24 text-center">
                     <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
                   </TableCell>
                 </TableRow>
               ) : filteredTasks?.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
+                  <TableCell colSpan={7} className="h-32 text-center text-muted-foreground">
                     No tasks found. Create one to get started!
                   </TableCell>
                 </TableRow>
@@ -210,6 +213,22 @@ export default function TaskList() {
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="font-normal">{task.category}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-sm">
+                        {(() => {
+                          const toUser = users?.find(u => u.id === task.assignedToId);
+                          return toUser ? `${toUser.firstName} ${toUser.lastName}` : '-';
+                        })()}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-sm">
+                        {(() => {
+                          const byUser = users?.find(u => u.id === task.assignedById);
+                          return byUser ? `${byUser.firstName} ${byUser.lastName}` : '-';
+                        })()}
+                      </div>
                     </TableCell>
                     <TableCell>
                       {task.dueDate ? (
