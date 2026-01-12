@@ -1,5 +1,5 @@
 import { Sidebar } from "@/components/layout/Sidebar";
-import { useTasks, useDeleteTask, useImportTasks, useUsers } from "@/hooks/use-tasks";
+import { useTasks, useDeleteTask, useImportTasks, useUsers, useUpdateTask } from "@/hooks/use-tasks";
 import { TaskDialog } from "@/components/tasks/TaskDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
