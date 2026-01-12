@@ -79,8 +79,8 @@ export default function TaskList() {
         "Status": (t.status || "pending").replace('_', ' '),
         "Priority": t.priority || "medium",
         "Category": t.category || "General",
-        "Assigned To": assignedToUser ? `${assignedToUser.firstName} ${assignedToUser.lastName}` : "Unassigned",
-        "Assigned By": assignedByUser ? `${assignedByUser.firstName} ${assignedByUser.lastName}` : "Unknown",
+        "Assigned To": assignedToUser ? `${assignedToUser.firstName || assignedToUser.email?.split('@')[0] || 'Unknown'} ${assignedToUser.lastName || ''}`.trim() : "Unassigned",
+        "Assigned By": assignedByUser ? `${assignedByUser.firstName || assignedByUser.lastName || 'Unknown'} ${assignedByUser.lastName || ''}`.trim() : "Unknown",
         "Due Date": t.dueDate ? format(new Date(t.dueDate), "yyyy-MM-dd") : ""
       };
     }));
@@ -259,7 +259,7 @@ export default function TaskList() {
                       <div className="text-sm">
                         {(() => {
                           const toUser = users?.find(u => u.id === task.assignedToId);
-                          return toUser ? `${toUser.firstName} ${toUser.lastName}` : '-';
+                          return toUser ? `${toUser.firstName || toUser.email?.split('@')[0] || 'Unknown'} ${toUser.lastName || ''}` : '-';
                         })()}
                       </div>
                     </TableCell>
@@ -267,7 +267,7 @@ export default function TaskList() {
                       <div className="text-sm">
                         {(() => {
                           const byUser = users?.find(u => u.id === task.assignedById);
-                          return byUser ? `${byUser.firstName} ${byUser.lastName}` : '-';
+                          return byUser ? `${byUser.firstName || byUser.email?.split('@')[0] || 'Unknown'} ${byUser.lastName || ''}` : '-';
                         })()}
                       </div>
                     </TableCell>

@@ -34,7 +34,7 @@ export default function Dashboard() {
       <main className="flex-1 md:ml-64 lg:ml-72 p-8 overflow-y-auto">
         <header className="mb-8">
           <h1 className="text-3xl font-bold font-heading">
-            Welcome, {user?.firstName} 👋
+            Welcome, {user?.firstName || user?.email?.split('@')[0] || 'User'} 👋
           </h1>
           <p className="text-muted-foreground mt-2">
             Here's what's happening with your projects today.

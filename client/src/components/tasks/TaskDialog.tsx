@@ -239,7 +239,7 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
                       <SelectContent>
                         {users?.map((u) => (
                           <SelectItem key={u.id} value={u.id}>
-                            {u.firstName} {u.lastName}
+                            {u.firstName || u.email?.split('@')[0] || 'Unknown'} {u.lastName || ''}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -264,7 +264,7 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
                       <SelectContent>
                         {users?.map((u) => (
                           <SelectItem key={u.id} value={u.id}>
-                            {u.firstName} {u.lastName}
+                            {u.firstName || u.email?.split('@')[0] || 'Unknown'} {u.lastName || ''}
                           </SelectItem>
                         ))}
                       </SelectContent>
