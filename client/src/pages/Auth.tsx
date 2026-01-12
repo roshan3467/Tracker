@@ -58,7 +58,7 @@ export default function AuthPage() {
               className="w-full font-semibold" 
               onClick={handleLogin}
             >
-              Sign in with Replit
+              Sign in
             </Button>
             
             <p className="text-center text-xs text-muted-foreground mt-4">
