@@ -34,6 +34,7 @@ export default function TaskList() {
   const { data: tasks, isLoading } = useTasks();
   const { data: users } = useUsers();
   const deleteTask = useDeleteTask();
+  const updateTask = useUpdateTask();
   const importTasks = useImportTasks();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -43,6 +44,25 @@ export default function TaskList() {
     setIsDialogOpen(true);
   };
 
+  const handleStatusChange = async (task: Task, newStatus: string) => {
+    try {
+      await updateTask.mutateAsync({
+        id: task.id,
+        data: { status: newStatus }
+      });
+      toast({
+        title: "Status Updated",
+        description: `Task "${task.title}" is now ${newStatus.replace('_', ' ')}.`
+      });
+    } catch (err) {
+      toast({
+        title: "Update Failed",
+        description: "Could not update task status.",
+        variant: "destructive"
+      });
+    }
+  };
+
   const handleDelete = async (id: number) => {
     if (confirm("Are you sure you want to delete this task?")) {
       await deleteTask.mutateAsync(id);
@@ -50,11 +70,17 @@ export default function TaskList() {
   };
 
   const handleExport = () => {
-    if (!tasks) return;
-    const csv = Papa.unparse(tasks.map(({ id, assignedToId, assignedById, ...t }) => ({
-      ...t,
-      dueDate: t.dueDate ? new Date(t.dueDate).toISOString() : ""
-    })));
+    if (!tasks || !users) return;
+    const csv = Papa.unparse(tasks.map(({ id, ...t }) => {
+      const assignedToUser = users.find(u => u.id === t.assignedToId);
+      const assignedByUser = users.find(u => u.id === t.assignedById);
+      return {
+        ...t,
+        assignedTo: assignedToUser ? `${assignedToUser.firstName} ${assignedToUser.lastName}` : "Unassigned",
+        assignedBy: assignedByUser ? `${assignedByUser.firstName} ${assignedByUser.lastName}` : "Unknown",
+        dueDate: t.dueDate ? new Date(t.dueDate).toISOString() : ""
+      };
+    }));
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
     const url = URL.createObjectURL(blob);
@@ -206,7 +232,18 @@ export default function TaskList() {
                       )}
                     </TableCell>
                     <TableCell>
-                      <StatusBadge status={task.status} />
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" className="p-0 hover:bg-transparent">
+                            <StatusBadge status={task.status} />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start">
+                          <DropdownMenuItem onClick={() => handleStatusChange(task, "pending")}>Pending</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleStatusChange(task, "in_progress")}>In Progress</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleStatusChange(task, "completed")}>Completed</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </TableCell>
                     <TableCell>
                       <PriorityBadge priority={task.priority} />
