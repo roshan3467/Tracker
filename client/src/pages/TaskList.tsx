@@ -71,14 +71,17 @@ export default function TaskList() {
 
   const handleExport = () => {
     if (!tasks || !users) return;
-    const csv = Papa.unparse(tasks.map(({ id, ...t }) => {
+    const csv = Papa.unparse(tasks.map((t) => {
       const assignedToUser = users.find(u => u.id === t.assignedToId);
       const assignedByUser = users.find(u => u.id === t.assignedById);
       return {
-        ...t,
-        assignedTo: assignedToUser ? `${assignedToUser.firstName} ${assignedToUser.lastName}` : "Unassigned",
-        assignedBy: assignedByUser ? `${assignedByUser.firstName} ${assignedByUser.lastName}` : "Unknown",
-        dueDate: t.dueDate ? new Date(t.dueDate).toISOString() : ""
+        "Title": t.title,
+        "Status": t.status.replace('_', ' '),
+        "Priority": t.priority || "medium",
+        "Category": t.category,
+        "Assigned To": assignedToUser ? `${assignedToUser.firstName} ${assignedToUser.lastName}` : "Unassigned",
+        "Assigned By": assignedByUser ? `${assignedByUser.firstName} ${assignedByUser.lastName}` : "Unknown",
+        "Due Date": t.dueDate ? format(new Date(t.dueDate), "yyyy-MM-dd") : ""
       };
     }));
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
