@@ -75,10 +75,10 @@ export default function TaskList() {
       const assignedToUser = users.find(u => u.id === t.assignedToId);
       const assignedByUser = users.find(u => u.id === t.assignedById);
       return {
-        "Title": t.title,
-        "Status": t.status.replace('_', ' '),
+        "Title": t.title || "Untitled",
+        "Status": (t.status || "pending").replace('_', ' '),
         "Priority": t.priority || "medium",
-        "Category": t.category,
+        "Category": t.category || "General",
         "Assigned To": assignedToUser ? `${assignedToUser.firstName} ${assignedToUser.lastName}` : "Unassigned",
         "Assigned By": assignedByUser ? `${assignedByUser.firstName} ${assignedByUser.lastName}` : "Unknown",
         "Due Date": t.dueDate ? format(new Date(t.dueDate), "yyyy-MM-dd") : ""
@@ -189,10 +189,11 @@ export default function TaskList() {
             </DropdownMenuTrigger>
             <DropdownMenuContent>
               <DropdownMenuItem onClick={() => setCategoryFilter(null)}>All</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setCategoryFilter("Work")}>Work</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setCategoryFilter("Personal")}>Personal</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setCategoryFilter("Bug")}>Bug</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setCategoryFilter("Feature")}>Feature</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setCategoryFilter("bootcamps")}>Bootcamps</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setCategoryFilter("Data analytics summit")}>Data Analytics Summit</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setCategoryFilter("orientation")}>Orientation</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setCategoryFilter("social media creation")}>Social Media Creation</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setCategoryFilter("content creation")}>Content Creation</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

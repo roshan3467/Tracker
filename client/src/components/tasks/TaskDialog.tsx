@@ -35,7 +35,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { CalendarIcon } from "lucide-react";
-import { useEffect } from "react";
+import { useState, useEffect } from "react";
 
 interface TaskDialogProps {
   open: boolean;
@@ -48,6 +48,8 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
   const { data: users } = useUsers();
   const createTask = useCreateTask();
   const updateTask = useUpdateTask();
+  const [showManualCategory, setShowManualCategory] = useState(false);
+  const [manualCategory, setManualCategory] = useState("");
 
   const form = useForm<InsertTask>({
     resolver: zodResolver(insertTaskSchema),
@@ -56,7 +58,7 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
       description: "",
       status: "pending",
       priority: "medium",
-      category: "Work",
+      category: "bootcamps",
       assignedToId: user?.id || "",
       assignedById: user?.id || "",
       dueDate: undefined,
@@ -82,7 +84,7 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
         description: "",
         status: "pending",
         priority: "medium",
-        category: "Work",
+        category: "bootcamps",
         assignedToId: user?.id,
         assignedById: user?.id,
         dueDate: undefined,
@@ -143,19 +145,54 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Category</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select category" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="Work">Work</SelectItem>
-                        <SelectItem value="Personal">Personal</SelectItem>
-                        <SelectItem value="Bug">Bug</SelectItem>
-                        <SelectItem value="Feature">Feature</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    {showManualCategory ? (
+                      <div className="flex gap-2">
+                        <Input 
+                          placeholder="Enter category" 
+                          value={manualCategory}
+                          onChange={(e) => {
+                            setManualCategory(e.target.value);
+                            field.onChange(e.target.value);
+                          }}
+                        />
+                        <Button 
+                          type="button" 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={() => {
+                            setShowManualCategory(false);
+                            field.onChange("bootcamps");
+                          }}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    ) : (
+                      <Select 
+                        onValueChange={(val) => {
+                          if (val === "manual") {
+                            setShowManualCategory(true);
+                          } else {
+                            field.onChange(val);
+                          }
+                        }} 
+                        defaultValue={field.value}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select category" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="bootcamps">Bootcamps</SelectItem>
+                          <SelectItem value="Data analytics summit">Data Analytics Summit</SelectItem>
+                          <SelectItem value="orientation">Orientation</SelectItem>
+                          <SelectItem value="social media creation">Social Media Creation</SelectItem>
+                          <SelectItem value="content creation">Content Creation</SelectItem>
+                          <SelectItem value="manual">Add Manually...</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}
