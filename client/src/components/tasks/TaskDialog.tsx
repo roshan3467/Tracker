@@ -58,6 +58,7 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
       priority: "medium",
       category: "Work",
       assignedToId: user?.id || "",
+      assignedById: user?.id || "",
       dueDate: undefined,
     },
   });
@@ -72,6 +73,7 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
         priority: task.priority || "medium",
         category: task.category,
         assignedToId: task.assignedToId || user?.id,
+        assignedById: task.assignedById || user?.id,
         dueDate: task.dueDate ? new Date(task.dueDate) : undefined,
       });
     } else {
@@ -82,6 +84,7 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
         priority: "medium",
         category: "Work",
         assignedToId: user?.id,
+        assignedById: user?.id,
         dueDate: undefined,
       });
     }
@@ -184,12 +187,13 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
             </div>
 
             <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
                 name="assignedToId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Assign To</FormLabel>
+                    <FormLabel>Assigned To</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value || ""}>
                       <FormControl>
                         <SelectTrigger>
@@ -208,6 +212,32 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
                   </FormItem>
                 )}
               />
+
+              <FormField
+                control={form.control}
+                name="assignedById"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Assigned By</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value || ""}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select member" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {users?.map((u) => (
+                          <SelectItem key={u.id} value={u.id}>
+                            {u.firstName} {u.lastName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
 
               <FormField
                 control={form.control}
