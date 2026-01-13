@@ -199,10 +199,27 @@ export default function TaskList() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
-              <DropdownMenuItem onClick={() => setCategoryFilter(null)}>All</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setCategoryFilter(null)}>All Categories</DropdownMenuItem>
               {categories.map(cat => (
                 <DropdownMenuItem key={cat} onClick={() => setCategoryFilter(cat)}>
                   {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className={assigneeFilter ? "bg-primary/10 border-primary text-primary" : ""}>
+                <Filter className="mr-2 h-4 w-4" /> 
+                {assigneeFilter ? users?.find(u => u.id === assigneeFilter)?.firstName || users?.find(u => u.id === assigneeFilter)?.email?.split('@')[0] || "Assignee" : "Assignee"}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem onClick={() => setAssigneeFilter(null)}>All Members</DropdownMenuItem>
+              {users?.map(u => (
+                <DropdownMenuItem key={u.id} onClick={() => setAssigneeFilter(u.id)}>
+                  {u.firstName || u.email?.split('@')[0] || 'Unknown'} {u.lastName || ''}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
