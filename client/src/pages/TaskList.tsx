@@ -30,6 +30,7 @@ export default function TaskList() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | undefined>(undefined);
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+  const [assigneeFilter, setAssigneeFilter] = useState<string | null>(null);
 
   const { data: tasks, isLoading } = useTasks();
   const { data: users } = useUsers();
@@ -144,7 +145,8 @@ export default function TaskList() {
     const matchesSearch = t.title.toLowerCase().includes(search.toLowerCase()) || 
                           t.description?.toLowerCase().includes(search.toLowerCase());
     const matchesCategory = categoryFilter ? t.category === categoryFilter : true;
-    return matchesSearch && matchesCategory;
+    const matchesAssignee = assigneeFilter ? t.assignedToId === assigneeFilter : true;
+    return matchesSearch && matchesCategory && matchesAssignee;
   });
 
   return (
