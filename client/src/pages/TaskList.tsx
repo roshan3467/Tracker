@@ -131,6 +131,15 @@ export default function TaskList() {
     });
   };
 
+  const categories = Array.from(new Set([
+    "bootcamps",
+    "Data analytics summit",
+    "orientation",
+    "social media creation",
+    "content creation",
+    ...(tasks?.map(t => t.category) || [])
+  ])).filter(Boolean);
+
   const filteredTasks = tasks?.filter(t => {
     const matchesSearch = t.title.toLowerCase().includes(search.toLowerCase()) || 
                           t.description?.toLowerCase().includes(search.toLowerCase());
@@ -189,11 +198,11 @@ export default function TaskList() {
             </DropdownMenuTrigger>
             <DropdownMenuContent>
               <DropdownMenuItem onClick={() => setCategoryFilter(null)}>All</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setCategoryFilter("bootcamps")}>Bootcamps</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setCategoryFilter("Data analytics summit")}>Data Analytics Summit</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setCategoryFilter("orientation")}>Orientation</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setCategoryFilter("social media creation")}>Social Media Creation</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setCategoryFilter("content creation")}>Content Creation</DropdownMenuItem>
+              {categories.map(cat => (
+                <DropdownMenuItem key={cat} onClick={() => setCategoryFilter(cat)}>
+                  {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                </DropdownMenuItem>
+              ))}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
