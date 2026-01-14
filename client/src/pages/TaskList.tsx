@@ -18,13 +18,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, MoreVertical, Search, Download, Upload, Filter, Calendar as CalendarIcon, Loader2 } from "lucide-react";
+import { Plus, MoreVertical, Search, Download, Upload, Filter, Calendar as CalendarIcon, Loader2, Trash2, CheckSquare, Square } from "lucide-react";
 import { useState, useRef } from "react";
 import { format } from "date-fns";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
 import { useToast } from "@/hooks/use-toast";
 import { type Task } from "@shared/schema";
+import { useQueryClient } from "@tanstack/react-query";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export default function TaskList() {
   const [search, setSearch] = useState("");
@@ -32,6 +34,7 @@ export default function TaskList() {
   const [editingTask, setEditingTask] = useState<Task | undefined>(undefined);
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [assigneeFilter, setAssigneeFilter] = useState<string | null>(null);
+  const [selectedTasks, setSelectedTasks] = useState<number[]>([]);
 
   const { data: tasks, isLoading } = useTasks();
   const { data: users } = useUsers();
@@ -41,9 +44,47 @@ export default function TaskList() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
+  const queryClient = useQueryClient();
+
   const handleEdit = (task: Task) => {
     setEditingTask(task);
     setIsDialogOpen(true);
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedTasks.length === 0) return;
+    if (confirm(`Are you sure you want to delete ${selectedTasks.length} selected tasks?`)) {
+      try {
+        await Promise.all(selectedTasks.map(id => deleteTask.mutateAsync(id)));
+        setSelectedTasks([]);
+        toast({
+          title: "Tasks Deleted",
+          description: `Successfully deleted ${selectedTasks.length} tasks.`
+        });
+      } catch (err) {
+        toast({
+          title: "Delete Failed",
+          description: "Could not delete some tasks.",
+          variant: "destructive"
+        });
+      }
+    }
+  };
+
+  const toggleTaskSelection = (taskId: number) => {
+    setSelectedTasks(prev => 
+      prev.includes(taskId) 
+        ? prev.filter(id => id !== taskId)
+        : [...prev, taskId]
+    );
+  };
+
+  const toggleAllSelection = () => {
+    if (filteredTasks && selectedTasks.length === filteredTasks.length) {
+      setSelectedTasks([]);
+    } else if (filteredTasks) {
+      setSelectedTasks(filteredTasks.map(t => t.id));
+    }
   };
 
   const handleStatusChange = async (task: Task, newStatus: string) => {
@@ -147,7 +188,30 @@ export default function TaskList() {
         let priority = (row.Priority || row.priority || "medium").toString().toLowerCase();
         if (!["low", "medium", "high", "urgent"].includes(priority)) priority = "medium";
 
-        const dueDate = row["Due Date"] || row.dueDate || row.due_date;
+        // Assignee mapping
+        const assignedToName = row["Assigned To"] || row.assignedTo || row.assigned_to;
+        let assignedToId: string | undefined = undefined;
+        if (assignedToName && users) {
+          const user = users.find(u => {
+            const fullName = `${u.firstName || ""} ${u.lastName || ""}`.trim().toLowerCase();
+            const emailPrefix = u.email?.split('@')[0].toLowerCase();
+            const searchName = assignedToName.toString().toLowerCase();
+            return fullName.includes(searchName) || emailPrefix === searchName;
+          });
+          if (user) assignedToId = user.id;
+        }
+
+        // Date parsing (handle Excel serial dates and string dates)
+        let dueDate: Date | undefined = undefined;
+        const rawDate = row["Due Date"] || row.dueDate || row.due_date;
+        if (rawDate) {
+          if (typeof rawDate === 'number') {
+            // Excel serial date
+            dueDate = new Date((rawDate - 25569) * 86400 * 1000);
+          } else {
+            dueDate = new Date(rawDate);
+          }
+        }
         
         return {
           title,
@@ -155,7 +219,8 @@ export default function TaskList() {
           category,
           status,
           priority,
-          dueDate: dueDate ? new Date(dueDate) : undefined
+          assignedToId,
+          dueDate: (dueDate && !isNaN(dueDate.getTime())) ? dueDate : undefined
         };
       });
       
@@ -206,6 +271,11 @@ export default function TaskList() {
           </div>
           
           <div className="flex gap-2">
+            {selectedTasks.length > 0 && (
+              <Button variant="destructive" onClick={handleBulkDelete}>
+                <Trash2 className="mr-2 h-4 w-4" /> Delete ({selectedTasks.length})
+              </Button>
+            )}
             <Button variant="outline" onClick={handleExport}>
               <Download className="mr-2 h-4 w-4" /> Export
             </Button>
@@ -277,6 +347,12 @@ export default function TaskList() {
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/30 hover:bg-muted/30">
+                <TableHead className="w-[40px]">
+                  <Checkbox 
+                    checked={filteredTasks && filteredTasks.length > 0 && selectedTasks.length === filteredTasks.length}
+                    onCheckedChange={toggleAllSelection}
+                  />
+                </TableHead>
                 <TableHead>Title</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Priority</TableHead>
@@ -303,6 +379,12 @@ export default function TaskList() {
               ) : (
                 filteredTasks?.map((task) => (
                   <TableRow key={task.id} className="group">
+                    <TableCell>
+                      <Checkbox 
+                        checked={selectedTasks.includes(task.id)}
+                        onCheckedChange={() => toggleTaskSelection(task.id)}
+                      />
+                    </TableCell>
                     <TableCell className="font-medium">
                       <div>{task.title}</div>
                       {task.description && (
