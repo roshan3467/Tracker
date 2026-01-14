@@ -108,14 +108,30 @@ export default function TaskList() {
         try {
           // Transform CSV data to match InsertTask schema
           // Simple mapping - assumes CSV headers match schema keys mostly
-          const parsedTasks = results.data.map((row: any) => ({
-            title: row.title || "Untitled Task",
-            description: row.description,
-            category: row.category || "Work",
-            status: row.status || "pending",
-            priority: row.priority || "medium",
-            dueDate: row.dueDate ? new Date(row.dueDate) : undefined
-          }));
+          const parsedTasks = results.data.map((row: any) => {
+            // Map Excel-style headers to schema keys
+            const title = row.Title || row.title || row.task || "Untitled Task";
+            const description = row.Description || row.description || "";
+            const category = row.Category || row.category || "Work";
+            
+            // Normalize status and priority
+            let status = (row.Status || row.status || "pending").toLowerCase().replace(' ', '_');
+            if (!["pending", "in_progress", "completed"].includes(status)) status = "pending";
+            
+            let priority = (row.Priority || row.priority || "medium").toLowerCase();
+            if (!["low", "medium", "high", "urgent"].includes(priority)) priority = "medium";
+
+            const dueDate = row["Due Date"] || row.dueDate || row.due_date;
+            
+            return {
+              title,
+              description,
+              category,
+              status,
+              priority,
+              dueDate: dueDate ? new Date(dueDate) : undefined
+            };
+          });
           
           await importTasks.mutateAsync(parsedTasks);
         } catch (err) {
