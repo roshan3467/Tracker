@@ -22,6 +22,7 @@ import { Plus, MoreVertical, Search, Download, Upload, Filter, Calendar as Calen
 import { useState, useRef } from "react";
 import { format } from "date-fns";
 import Papa from "papaparse";
+import * as XLSX from "xlsx";
 import { useToast } from "@/hooks/use-toast";
 import { type Task } from "@shared/schema";
 
@@ -101,50 +102,79 @@ export default function TaskList() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    Papa.parse(file, {
-      header: true,
-      skipEmptyLines: true,
-      complete: async (results) => {
-        try {
-          // Transform CSV data to match InsertTask schema
-          // Simple mapping - assumes CSV headers match schema keys mostly
-          const parsedTasks = results.data.map((row: any) => {
-            // Map Excel-style headers to schema keys
-            const title = row.Title || row.title || row.task || "Untitled Task";
-            const description = row.Description || row.description || "";
-            const category = row.Category || row.category || "Work";
-            
-            // Normalize status and priority
-            let status = (row.Status || row.status || "pending").toLowerCase().replace(' ', '_');
-            if (!["pending", "in_progress", "completed"].includes(status)) status = "pending";
-            
-            let priority = (row.Priority || row.priority || "medium").toLowerCase();
-            if (!["low", "medium", "high", "urgent"].includes(priority)) priority = "medium";
+    const isExcel = file.name.endsWith('.xlsx') || file.name.endsWith('.xls');
 
-            const dueDate = row["Due Date"] || row.dueDate || row.due_date;
-            
-            return {
-              title,
-              description,
-              category,
-              status,
-              priority,
-              dueDate: dueDate ? new Date(dueDate) : undefined
-            };
-          });
-          
-          await importTasks.mutateAsync(parsedTasks);
+    if (isExcel) {
+      const reader = new FileReader();
+      reader.onload = async (evt) => {
+        try {
+          const bstr = evt.target?.result;
+          const wb = XLSX.read(bstr, { type: 'binary' });
+          const wsname = wb.SheetNames[0];
+          const ws = wb.Sheets[wsname];
+          const data = XLSX.utils.sheet_to_json(ws);
+          processImportData(data);
         } catch (err) {
-          console.error("Import error", err);
-          toast({
-            title: "Import Error",
-            description: "Failed to parse CSV file. Check format.",
-            variant: "destructive"
-          });
+          handleImportError(err);
         }
-        // Reset input
-        if (fileInputRef.current) fileInputRef.current.value = "";
-      }
+      };
+      reader.readAsBinaryString(file);
+    } else {
+      Papa.parse(file, {
+        header: true,
+        skipEmptyLines: true,
+        complete: async (results) => {
+          processImportData(results.data);
+        }
+      });
+    }
+    // Reset input
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const processImportData = async (data: any[]) => {
+    try {
+      const parsedTasks = data.map((row: any) => {
+        // Map Excel-style headers to schema keys
+        const title = row.Title || row.title || row.task || "Untitled Task";
+        const description = row.Description || row.description || "";
+        const category = row.Category || row.category || "Work";
+        
+        // Normalize status and priority
+        let status = (row.Status || row.status || "pending").toString().toLowerCase().replace(' ', '_');
+        if (!["pending", "in_progress", "completed"].includes(status)) status = "pending";
+        
+        let priority = (row.Priority || row.priority || "medium").toString().toLowerCase();
+        if (!["low", "medium", "high", "urgent"].includes(priority)) priority = "medium";
+
+        const dueDate = row["Due Date"] || row.dueDate || row.due_date;
+        
+        return {
+          title,
+          description,
+          category,
+          status,
+          priority,
+          dueDate: dueDate ? new Date(dueDate) : undefined
+        };
+      });
+      
+      await importTasks.mutateAsync(parsedTasks);
+      toast({
+        title: "Import Successful",
+        description: `Imported ${parsedTasks.length} tasks successfully.`
+      });
+    } catch (err) {
+      handleImportError(err);
+    }
+  };
+
+  const handleImportError = (err: any) => {
+    console.error("Import error", err);
+    toast({
+      title: "Import Error",
+      description: "Failed to parse file. Please check the format.",
+      variant: "destructive"
     });
   };
 
@@ -187,7 +217,7 @@ export default function TaskList() {
               type="file" 
               ref={fileInputRef} 
               className="hidden" 
-              accept=".csv" 
+              accept=".csv,.xlsx,.xls" 
               onChange={handleFileChange} 
             />
             <Button onClick={() => { setEditingTask(undefined); setIsDialogOpen(true); }}>
