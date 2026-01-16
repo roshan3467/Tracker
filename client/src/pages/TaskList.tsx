@@ -33,6 +33,7 @@ export default function TaskList() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | undefined>(undefined);
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [assigneeFilter, setAssigneeFilter] = useState<string | null>(null);
   const [selectedTasks, setSelectedTasks] = useState<number[]>([]);
 
@@ -256,8 +257,9 @@ export default function TaskList() {
     const matchesSearch = t.title.toLowerCase().includes(search.toLowerCase()) || 
                           t.description?.toLowerCase().includes(search.toLowerCase());
     const matchesCategory = categoryFilter ? t.category === categoryFilter : true;
+    const matchesStatus = statusFilter ? t.status === statusFilter : true;
     const matchesAssignee = assigneeFilter ? t.assignedToId === assigneeFilter : true;
-    return matchesSearch && matchesCategory && matchesAssignee;
+    return matchesSearch && matchesCategory && matchesStatus && matchesAssignee;
   });
 
   return (
@@ -321,6 +323,21 @@ export default function TaskList() {
                   {cat.charAt(0).toUpperCase() + cat.slice(1)}
                 </DropdownMenuItem>
               ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className={statusFilter ? "bg-primary/10 border-primary text-primary" : ""}>
+                <Filter className="mr-2 h-4 w-4" /> 
+                {statusFilter ? statusFilter.replace('_', ' ').charAt(0).toUpperCase() + statusFilter.replace('_', ' ').slice(1) : "Status"}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem onClick={() => setStatusFilter(null)}>All Statuses</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setStatusFilter("pending")}>Pending</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setStatusFilter("in_progress")}>In Progress</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setStatusFilter("completed")}>Completed</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
 
