@@ -82,6 +82,13 @@ export const api = {
       responses: {
         200: z.array(z.custom<typeof users.$inferSelect>()),
       }
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/users/:id',
+      responses: {
+        204: z.void(),
+      }
     }
   }
 };

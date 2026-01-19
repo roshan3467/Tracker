@@ -128,5 +128,10 @@ export async function registerRoutes(
     res.json(users);
   });
 
+  app.delete(api.users.delete.path, async (req, res) => {
+    await storage.deleteUser(req.params.id);
+    res.status(204).send();
+  });
+
   return httpServer;
 }

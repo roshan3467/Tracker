@@ -1,13 +1,21 @@
 import { Sidebar } from "@/components/layout/Sidebar";
-import { useUsers } from "@/hooks/use-tasks";
+import { useUsers, useDeleteUser } from "@/hooks/use-tasks";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Mail, Calendar } from "lucide-react";
+import { Mail, Calendar, Trash2 } from "lucide-react";
 import { format } from "date-fns";
+import { Button } from "@/components/ui/button";
 
 export default function Team() {
   const { data: users, isLoading } = useUsers();
+  const deleteUser = useDeleteUser();
+
+  const handleDeleteUser = (id: string, name: string) => {
+    if (confirm(`Are you sure you want to remove ${name} from the team?`)) {
+      deleteUser.mutate(id);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background flex">
@@ -23,8 +31,16 @@ export default function Team() {
             [1, 2, 3].map(i => <TeamMemberSkeleton key={i} />)
           ) : (
             users?.map(user => (
-              <Card key={user.id} className="hover-lift hover:shadow-md transition-all">
+              <Card key={user.id} className="hover-lift hover:shadow-md transition-all group relative">
                 <CardContent className="p-6 flex flex-col items-center text-center">
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity text-destructive hover:text-destructive hover:bg-destructive/10"
+                    onClick={() => handleDeleteUser(user.id, user.firstName || user.email)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
                   <Avatar className="h-20 w-20 mb-4 border-4 border-background shadow-lg">
                     <AvatarImage src={user.profileImageUrl || undefined} />
                     <AvatarFallback className="text-xl bg-primary/10 text-primary">
