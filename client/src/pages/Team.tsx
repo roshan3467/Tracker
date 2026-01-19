@@ -11,8 +11,8 @@ export default function Team() {
   const { data: users, isLoading } = useUsers();
   const deleteUser = useDeleteUser();
 
-  const handleDeleteUser = (id: string, name: string) => {
-    if (confirm(`Are you sure you want to remove ${name} from the team?`)) {
+  const handleDeleteUser = (id: string, name: string | null) => {
+    if (confirm(`Are you sure you want to remove ${name || 'this member'} from the team?`)) {
       deleteUser.mutate(id);
     }
   };
