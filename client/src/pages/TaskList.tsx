@@ -35,7 +35,8 @@ export default function TaskList() {
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [assigneeFilter, setAssigneeFilter] = useState<string | null>(null);
-  const [selectedTasks, setSelectedTasks] = useState<number[]>([]);
+  const [priorityFilter, setPriorityFilter] = useState<string | null>(null);
+  const [titleSearch, setTitleSearch] = useState("");
 
   const { data: tasks, isLoading } = useTasks();
   const { data: users } = useUsers();
@@ -52,40 +53,13 @@ export default function TaskList() {
     setIsDialogOpen(true);
   };
 
-  const handleBulkDelete = async () => {
-    if (selectedTasks.length === 0) return;
-    if (confirm(`Are you sure you want to delete ${selectedTasks.length} selected tasks?`)) {
-      try {
-        await Promise.all(selectedTasks.map(id => deleteTask.mutateAsync(id)));
-        setSelectedTasks([]);
-        toast({
-          title: "Tasks Deleted",
-          description: `Successfully deleted ${selectedTasks.length} tasks.`
-        });
-      } catch (err) {
-        toast({
-          title: "Delete Failed",
-          description: "Could not delete some tasks.",
-          variant: "destructive"
-        });
-      }
-    }
-  };
-
-  const toggleTaskSelection = (taskId: number) => {
-    setSelectedTasks(prev => 
-      prev.includes(taskId) 
-        ? prev.filter(id => id !== taskId)
-        : [...prev, taskId]
-    );
-  };
-
-  const toggleAllSelection = () => {
-    if (filteredTasks && selectedTasks.length === filteredTasks.length) {
-      setSelectedTasks([]);
-    } else if (filteredTasks) {
-      setSelectedTasks(filteredTasks.map(t => t.id));
-    }
+  const clearFilters = () => {
+    setSearch("");
+    setTitleSearch("");
+    setCategoryFilter(null);
+    setStatusFilter(null);
+    setAssigneeFilter(null);
+    setPriorityFilter(null);
   };
 
   const handleStatusChange = async (task: Task, newStatus: string) => {
@@ -254,13 +228,22 @@ export default function TaskList() {
   ])).filter(Boolean);
 
   const filteredTasks = tasks?.filter(t => {
-    const matchesSearch = t.title.toLowerCase().includes(search.toLowerCase()) || 
-                          t.description?.toLowerCase().includes(search.toLowerCase());
+    const matchesSearch = (t.title.toLowerCase().includes(search.toLowerCase()) || 
+                          t.description?.toLowerCase().includes(search.toLowerCase())) &&
+                          t.title.toLowerCase().includes(titleSearch.toLowerCase());
     const matchesCategory = categoryFilter ? t.category === categoryFilter : true;
     const matchesStatus = statusFilter ? t.status === statusFilter : true;
     const matchesAssignee = assigneeFilter ? t.assignedToId === assigneeFilter : true;
-    return matchesSearch && matchesCategory && matchesStatus && matchesAssignee;
+    const matchesPriority = priorityFilter ? t.priority === priorityFilter : true;
+    return matchesSearch && matchesCategory && matchesStatus && matchesAssignee && matchesPriority;
   });
+
+  const uniqueCategories = Array.from(new Set(tasks?.map(t => t.category).filter(Boolean)));
+  const uniquePriorities = Array.from(new Set(tasks?.map(t => t.priority).filter(Boolean)));
+  const uniqueStatuses = Array.from(new Set(tasks?.map(t => t.status).filter(Boolean)));
+  const uniqueAssignees = Array.from(new Set(tasks?.map(t => t.assignedToId).filter(Boolean)));
+
+  const isAnyFilterActive = search || titleSearch || categoryFilter || statusFilter || assigneeFilter || priorityFilter;
 
   return (
     <div className="min-h-screen bg-background flex">
@@ -273,9 +256,9 @@ export default function TaskList() {
           </div>
           
           <div className="flex gap-2">
-            {selectedTasks.length > 0 && (
-              <Button variant="destructive" onClick={handleBulkDelete}>
-                <Trash2 className="mr-2 h-4 w-4" /> Delete ({selectedTasks.length})
+            {isAnyFilterActive && (
+              <Button variant="ghost" onClick={clearFilters} className="text-muted-foreground hover:text-primary">
+                Clear Filters
               </Button>
             )}
             <Button variant="outline" onClick={handleExport}>
@@ -303,78 +286,129 @@ export default function TaskList() {
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input 
-              placeholder="Search tasks..." 
+              placeholder="Search all fields..." 
               className="pl-9"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className={categoryFilter ? "bg-primary/10 border-primary text-primary" : ""}>
-                <Filter className="mr-2 h-4 w-4" /> 
-                {categoryFilter || "Category"}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              <DropdownMenuItem onClick={() => setCategoryFilter(null)}>All Categories</DropdownMenuItem>
-              {categories.map(cat => (
-                <DropdownMenuItem key={cat} onClick={() => setCategoryFilter(cat)}>
-                  {cat.charAt(0).toUpperCase() + cat.slice(1)}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className={statusFilter ? "bg-primary/10 border-primary text-primary" : ""}>
-                <Filter className="mr-2 h-4 w-4" /> 
-                {statusFilter ? statusFilter.replace('_', ' ').charAt(0).toUpperCase() + statusFilter.replace('_', ' ').slice(1) : "Status"}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              <DropdownMenuItem onClick={() => setStatusFilter(null)}>All Statuses</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setStatusFilter("pending")}>Pending</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setStatusFilter("in_progress")}>In Progress</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setStatusFilter("completed")}>Completed</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className={assigneeFilter ? "bg-primary/10 border-primary text-primary" : ""}>
-                <Filter className="mr-2 h-4 w-4" /> 
-                {assigneeFilter ? users?.find(u => u.id === assigneeFilter)?.firstName || users?.find(u => u.id === assigneeFilter)?.email?.split('@')[0] || "Assignee" : "Assignee"}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              <DropdownMenuItem onClick={() => setAssigneeFilter(null)}>All Members</DropdownMenuItem>
-              {users?.map(u => (
-                <DropdownMenuItem key={u.id} onClick={() => setAssigneeFilter(u.id)}>
-                  {u.firstName || u.email?.split('@')[0] || 'Unknown'} {u.lastName || ''}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
 
         {/* Tasks Table */}
         <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
           <Table>
-            <TableHeader>
+            <TableHeader className="sticky top-0 bg-card z-10">
               <TableRow className="bg-muted/30 hover:bg-muted/30">
-                <TableHead className="w-[40px]">
-                  <Checkbox 
-                    checked={filteredTasks && filteredTasks.length > 0 && selectedTasks.length === filteredTasks.length}
-                    onCheckedChange={toggleAllSelection}
-                  />
+                <TableHead>
+                  <div className="flex flex-col gap-2 py-2">
+                    <span className="flex items-center gap-1">
+                      Title
+                      {titleSearch && <Filter className="h-3 w-3 text-primary fill-primary" />}
+                    </span>
+                    <Input 
+                      placeholder="Filter..." 
+                      className="h-7 text-xs font-normal"
+                      value={titleSearch}
+                      onChange={(e) => setTitleSearch(e.target.value)}
+                    />
+                  </div>
                 </TableHead>
-                <TableHead>Title</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Priority</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Assigned To</TableHead>
+                <TableHead>
+                  <div className="flex flex-col gap-2 py-2">
+                    <span className="flex items-center gap-1">
+                      Status
+                      {statusFilter && <Filter className="h-3 w-3 text-primary fill-primary" />}
+                    </span>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="h-7 text-xs font-normal justify-start px-2 w-full">
+                          {statusFilter ? statusFilter.replace('_', ' ').charAt(0).toUpperCase() + statusFilter.replace('_', ' ').slice(1) : "All"}
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent>
+                        <DropdownMenuItem onClick={() => setStatusFilter(null)}>All Statuses</DropdownMenuItem>
+                        {uniqueStatuses.map(status => (
+                          <DropdownMenuItem key={status} onClick={() => setStatusFilter(status)}>
+                            {status.replace('_', ' ').charAt(0).toUpperCase() + status.replace('_', ' ').slice(1)}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                </TableHead>
+                <TableHead>
+                  <div className="flex flex-col gap-2 py-2">
+                    <span className="flex items-center gap-1">
+                      Priority
+                      {priorityFilter && <Filter className="h-3 w-3 text-primary fill-primary" />}
+                    </span>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="h-7 text-xs font-normal justify-start px-2 w-full">
+                          {priorityFilter ? priorityFilter.charAt(0).toUpperCase() + priorityFilter.slice(1) : "All"}
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent>
+                        <DropdownMenuItem onClick={() => setPriorityFilter(null)}>All Priorities</DropdownMenuItem>
+                        {uniquePriorities.map(prio => prio && (
+                          <DropdownMenuItem key={prio} onClick={() => setPriorityFilter(prio)}>
+                            {prio.charAt(0).toUpperCase() + prio.slice(1)}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                </TableHead>
+                <TableHead>
+                  <div className="flex flex-col gap-2 py-2">
+                    <span className="flex items-center gap-1">
+                      Category
+                      {categoryFilter && <Filter className="h-3 w-3 text-primary fill-primary" />}
+                    </span>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="h-7 text-xs font-normal justify-start px-2 w-full">
+                          {categoryFilter || "All"}
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent>
+                        <DropdownMenuItem onClick={() => setCategoryFilter(null)}>All Categories</DropdownMenuItem>
+                        {uniqueCategories.map(cat => (
+                          <DropdownMenuItem key={cat} onClick={() => setCategoryFilter(cat)}>
+                            {cat}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                </TableHead>
+                <TableHead>
+                  <div className="flex flex-col gap-2 py-2">
+                    <span className="flex items-center gap-1">
+                      Assigned To
+                      {assigneeFilter && <Filter className="h-3 w-3 text-primary fill-primary" />}
+                    </span>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="h-7 text-xs font-normal justify-start px-2 w-full">
+                          {assigneeFilter ? users?.find(u => u.id === assigneeFilter)?.firstName || "Member" : "All"}
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent>
+                        <DropdownMenuItem onClick={() => setAssigneeFilter(null)}>All Members</DropdownMenuItem>
+                        {uniqueAssignees.map(userId => {
+                          const user = users?.find(u => u.id === userId);
+                          if (!user) return null;
+                          return (
+                            <DropdownMenuItem key={userId} onClick={() => setAssigneeFilter(userId)}>
+                              {user.firstName || user.email?.split('@')[0]}
+                            </DropdownMenuItem>
+                          );
+                        })}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                </TableHead>
                 <TableHead>Assigned By</TableHead>
                 <TableHead>Due Date</TableHead>
                 <TableHead className="w-[50px]"></TableHead>
@@ -383,25 +417,19 @@ export default function TaskList() {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="h-24 text-center">
+                  <TableCell colSpan={8} className="h-24 text-center">
                     <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
                   </TableCell>
                 </TableRow>
               ) : filteredTasks?.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="h-32 text-center text-muted-foreground">
-                    No tasks found. Create one to get started!
+                  <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">
+                    No tasks found matching your filters.
                   </TableCell>
                 </TableRow>
               ) : (
                 filteredTasks?.map((task) => (
                   <TableRow key={task.id} className="group">
-                    <TableCell>
-                      <Checkbox 
-                        checked={selectedTasks.includes(task.id)}
-                        onCheckedChange={() => toggleTaskSelection(task.id)}
-                      />
-                    </TableCell>
                     <TableCell className="font-medium">
                       <div>{task.title}</div>
                       {task.description && (
