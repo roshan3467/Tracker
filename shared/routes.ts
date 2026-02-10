@@ -90,6 +90,23 @@ export const api = {
         204: z.void(),
       }
     }
+  },
+  categories: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/categories',
+      responses: {
+        200: z.array(z.object({ id: z.number(), name: z.string() })),
+      }
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/categories',
+      input: z.object({ name: z.string() }),
+      responses: {
+        201: z.object({ id: z.number(), name: z.string() }),
+      }
+    }
   }
 };
 

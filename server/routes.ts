@@ -133,5 +133,15 @@ export async function registerRoutes(
     res.status(204).send();
   });
 
+  app.get(api.categories.list.path, async (req, res) => {
+    const cats = await storage.getCategories();
+    res.json(cats);
+  });
+
+  app.post(api.categories.create.path, async (req, res) => {
+    const cat = await storage.createCategory(req.body.name);
+    res.status(201).json(cat);
+  });
+
   return httpServer;
 }

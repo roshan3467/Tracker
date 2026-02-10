@@ -21,6 +21,10 @@ export interface IStorage {
   // Users (for assignment)
   getAllUsers(): Promise<User[]>;
   deleteUser(id: string): Promise<void>;
+
+  // Categories
+  getCategories(): Promise<Category[]>;
+  createCategory(name: string): Promise<Category>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -69,6 +73,19 @@ export class DatabaseStorage implements IStorage {
 
   async deleteUser(id: string): Promise<void> {
     await db.delete(users).where(eq(users.id, id));
+  }
+
+  async getCategories(): Promise<Category[]> {
+    return await db.select().from(categories);
+  }
+
+  async createCategory(name: string): Promise<Category> {
+    const [newCategory] = await db.insert(categories).values({ name }).onConflictDoNothing().returning();
+    if (!newCategory) {
+      const [existing] = await db.select().from(categories).where(eq(categories.name, name));
+      return existing;
+    }
+    return newCategory;
   }
 }
 

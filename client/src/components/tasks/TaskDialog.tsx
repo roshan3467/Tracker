@@ -2,7 +2,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertTaskSchema } from "@shared/schema";
 import { type InsertTask } from "@shared/schema";
-import { useCreateTask, useUpdateTask, useUsers } from "@/hooks/use-tasks";
+import { useCreateTask, useUpdateTask, useUsers, useCategories, useCreateCategory } from "@/hooks/use-tasks";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,7 +34,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
-import { CalendarIcon } from "lucide-react";
+import { CalendarIcon, Plus } from "lucide-react";
 import { useState, useEffect } from "react";
 
 interface TaskDialogProps {
@@ -46,6 +46,8 @@ interface TaskDialogProps {
 export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
   const { user } = useAuth();
   const { data: users } = useUsers();
+  const { data: dbCategories } = useCategories();
+  const createCategory = useCreateCategory();
   const createTask = useCreateTask();
   const updateTask = useUpdateTask();
   const [showManualCategory, setShowManualCategory] = useState(false);
@@ -93,6 +95,12 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
   }, [task, open, user, form]);
 
   const onSubmit = async (data: InsertTask) => {
+    // If a manual category was entered, save it first
+    if (showManualCategory && manualCategory.trim()) {
+      await createCategory.mutateAsync(manualCategory.trim());
+      data.category = manualCategory.trim();
+    }
+
     // Inject current user as assigner if creating
     if (!task) {
       data.assignedById = user?.id;
@@ -105,12 +113,27 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
         await createTask.mutateAsync(data);
       }
       onOpenChange(false);
+      setShowManualCategory(false);
+      setManualCategory("");
     } catch (error) {
       console.error("Failed to save task", error);
     }
   };
 
-  const isPending = createTask.isPending || updateTask.isPending;
+  const isPending = createTask.isPending || updateTask.isPending || createCategory.isPending;
+
+  const defaultCategories = [
+    "bootcamps",
+    "Data analytics summit",
+    "orientation",
+    "social media creation",
+    "content creation"
+  ];
+
+  const allCategories = Array.from(new Set([
+    ...defaultCategories,
+    ...(dbCategories?.map((c: any) => c.name) || [])
+  ]));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -154,6 +177,7 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
                             setManualCategory(e.target.value);
                             field.onChange(e.target.value);
                           }}
+                          autoFocus
                         />
                         <Button 
                           type="button" 
@@ -177,6 +201,7 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
                           }
                         }} 
                         defaultValue={field.value}
+                        value={field.value}
                       >
                         <FormControl>
                           <SelectTrigger>
@@ -184,12 +209,12 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="bootcamps">Bootcamps</SelectItem>
-                          <SelectItem value="Data analytics summit">Data Analytics Summit</SelectItem>
-                          <SelectItem value="orientation">Orientation</SelectItem>
-                          <SelectItem value="social media creation">Social Media Creation</SelectItem>
-                          <SelectItem value="content creation">Content Creation</SelectItem>
-                          <SelectItem value="manual">Add Manually...</SelectItem>
+                          {allCategories.map(cat => (
+                            <SelectItem key={cat} value={cat}>{cat.charAt(0).toUpperCase() + cat.slice(1)}</SelectItem>
+                          ))}
+                          <SelectItem value="manual" className="text-primary font-medium">
+                            <Plus className="mr-2 h-4 w-4 inline" /> Add Manually...
+                          </SelectItem>
                         </SelectContent>
                       </Select>
                     )}

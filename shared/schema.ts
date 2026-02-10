@@ -19,6 +19,11 @@ export const tasks = pgTable("tasks", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const categories = pgTable("categories", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+});
+
 export const tasksRelations = relations(tasks, ({ one }) => ({
   assignedTo: one(users, {
     fields: [tasks.assignedToId],
@@ -33,9 +38,12 @@ export const tasksRelations = relations(tasks, ({ one }) => ({
 }));
 
 export const insertTaskSchema = createInsertSchema(tasks).omit({ id: true, createdAt: true });
+export const insertCategorySchema = createInsertSchema(categories).omit({ id: true });
 
 export type Task = typeof tasks.$inferSelect;
 export type InsertTask = z.infer<typeof insertTaskSchema>;
+export type Category = typeof categories.$inferSelect;
+export type InsertCategory = z.infer<typeof insertCategorySchema>;
 
 // API Types
 export type CreateTaskRequest = InsertTask;
