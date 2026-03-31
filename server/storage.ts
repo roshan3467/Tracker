@@ -1,11 +1,13 @@
 import { db } from "./db";
 import {
   tasks,
+  categories,
   users,
   type Task,
   type InsertTask,
   type UpdateTaskRequest,
-  type User
+  type User,
+  type Category
 } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
 

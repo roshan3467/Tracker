@@ -1,0 +1,6 @@
+
+> rest-express@1.0.0 dev
+> NODE_ENV=development tsx server/index.ts
+
+[1G[0K11:10:58 AM [express] serving on port 5000
+11:11:05 AM [express] GET /api/auth/user 401 in 2ms :: {"message":"Unauthorized"}

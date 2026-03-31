@@ -40,8 +40,8 @@ export async function registerRoutes(
       const user = req.user as any;
       const body = { ...req.body };
       
-      if (user && user.claims && user.claims.sub) {
-        body.assignedById = user.claims.sub;
+      if (user && user.id) {
+        body.assignedById = user.id;
       }
 
       // Handle date coercion
@@ -103,8 +103,8 @@ export async function registerRoutes(
       // Auto-assign creator for bulk import too
       const user = req.user as any;
       const tasksWithCreator = input.map(t => {
-        if (user && user.claims && user.claims.sub) {
-          return { ...t, assignedById: user.claims.sub };
+        if (user && user.id) {
+          return { ...t, assignedById: user.id };
         }
         return t;
       });
