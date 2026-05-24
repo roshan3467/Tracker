@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, buildUrl } from "@shared/routes";
-import { type InsertTask, type UpdateTaskRequest } from "@shared/schema";
+import { type InsertTask, type UpdateTaskRequest, type InsertTeam } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 
 export function useTasks() {
@@ -34,7 +34,7 @@ export function useCreateTask() {
   const { toast } = useToast();
 
   return useMutation({
-    mutationFn: async (data: InsertTask) => {
+    mutationFn: async (data: InsertTask & { sendEmail?: boolean }) => {
       // Ensure numeric fields/dates are properly formatted if needed by API
       const res = await fetch(api.tasks.create.path, {
         method: api.tasks.create.method,
@@ -223,5 +223,107 @@ export function useCreateCategory() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.categories.list.path] });
     },
+  });
+}
+
+export function useTeams() {
+  return useQuery({
+    queryKey: [api.teams.list.path],
+    queryFn: async () => {
+      const res = await fetch(api.teams.list.path, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch teams");
+      return await res.json();
+    },
+  });
+}
+
+export function useTeam(id: number) {
+  return useQuery({
+    queryKey: [api.teams.get.path, id],
+    queryFn: async () => {
+      const url = buildUrl(api.teams.get.path, { id });
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch team");
+      return await res.json();
+    },
+    enabled: !!id,
+  });
+}
+
+export function useCreateTeam() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: async (data: InsertTeam) => {
+      const res = await fetch(api.teams.create.path, {
+        method: api.teams.create.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to create team");
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.teams.list.path] });
+      toast({ title: "Team Created", description: "Team has been created successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+}
+
+export function useAddTeamMember() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: async ({ teamId, userId, role }: { teamId: number; userId: string; role?: string }) => {
+      const url = buildUrl(api.teams.addMember.path, { id: teamId });
+      const res = await fetch(url, {
+        method: api.teams.addMember.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, role }),
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to add member");
+      return await res.json();
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: [api.teams.get.path, variables.teamId] });
+      toast({ title: "Member Added", description: "Member added to team" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+}
+
+export function useRemoveTeamMember() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: async ({ teamId, userId }: { teamId: number; userId: string }) => {
+      const url = buildUrl(api.teams.removeMember.path, { id: teamId, userId });
+      const res = await fetch(url, { method: api.teams.removeMember.method, credentials: "include" });
+      if (!res.ok) throw new Error("Failed to remove member");
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: [api.teams.get.path, variables.teamId] });
+      toast({ title: "Member Removed", description: "Member removed from team" });
+    },
+  });
+}
+
+export function useUserTasks(userId: string) {
+  return useQuery({
+    queryKey: [api.users.tasks.path, userId],
+    queryFn: async () => {
+      const url = buildUrl(api.users.tasks.path, { id: userId });
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch user tasks");
+      return await res.json();
+    },
+    enabled: !!userId,
   });
 }

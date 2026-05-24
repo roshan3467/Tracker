@@ -12,6 +12,7 @@ import TaskList from "@/pages/TaskList";
 import Team from "@/pages/Team";
 import Settings from "@/pages/Settings";
 import NotFound from "@/pages/not-found";
+import MemberDetail from "@/pages/MemberDetail";
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
   const { user, isLoading } = useAuth();
@@ -46,6 +47,10 @@ function Router() {
       
       <Route path="/team">
         <ProtectedRoute component={Team} />
+      </Route>
+      
+      <Route path="/member/:userId">
+        <ProtectedRoute component={MemberDetail} />
       </Route>
 
       <Route path="/settings">

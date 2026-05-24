@@ -1,177 +1,361 @@
 import { Sidebar } from "@/components/layout/Sidebar";
 import { useAuth } from "@/hooks/use-auth";
 import { useTasks } from "@/hooks/use-tasks";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CheckCircle2, Clock, AlertCircle, TrendingUp } from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import { CheckCircle2, Clock, AlertCircle, TrendingUp, Plus, ArrowRight } from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
 import { motion } from "framer-motion";
-import { cn } from "@/lib/utils";
+import { useEffect, useState } from "react";
+import { Link } from "wouter";
 
+/* ─── Animated count-up ─── */
+function useCountUp(target: number, duration = 800) {
+  const [value, setValue] = useState(0);
+  useEffect(() => {
+    if (target === 0) { setValue(0); return; }
+    let current = 0;
+    const step = Math.max(1, Math.ceil(target / (duration / 16)));
+    const timer = setInterval(() => {
+      current = Math.min(current + step, target);
+      setValue(current);
+      if (current >= target) clearInterval(timer);
+    }, 16);
+    return () => clearInterval(timer);
+  }, [target]);
+  return value;
+}
+
+/* ─── Greeting ─── */
+function getGreeting(name: string) {
+  const h = new Date().getHours();
+  const g = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  return `${g}, ${name}`;
+}
+
+/* ─── Stat Card ─── */
+function StatCard({ label, value, icon: Icon, iconBg, iconColor, trend }: {
+  label: string; value: number; icon: any; iconBg: string; iconColor: string; trend?: string;
+}) {
+  const displayed = useCountUp(value);
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+      className="tf-stat-card"
+    >
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 16 }}>
+        <div style={{ width: 36, height: 36, borderRadius: 8, background: iconBg, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Icon style={{ width: 16, height: 16, color: iconColor }} />
+        </div>
+        {trend && (
+          <span style={{ fontSize: 11, fontWeight: 600, color: "#15803d", background: "#dcfce7", padding: "2px 8px", borderRadius: 1000 }}>
+            {trend}
+          </span>
+        )}
+      </div>
+      <div className="tf-stat-label">{label}</div>
+      <div className="tf-stat-value">{displayed}</div>
+    </motion.div>
+  );
+}
+
+/* ─── Custom Recharts Tooltip ─── */
+function ChartTooltip({ active, payload, label }: any) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div style={{
+      background: "#fff", border: "1px solid #e5e7eb", borderRadius: 8,
+      padding: "10px 14px", fontFamily: "Inter, sans-serif",
+      boxShadow: "0 4px 16px rgba(17,24,39,0.10)",
+    }}>
+      <p style={{ fontSize: 13, fontWeight: 600, color: "#111827", marginBottom: 2 }}>{label}</p>
+      <p style={{ fontSize: 13, color: "#6b7280" }}>{payload[0].value} task{payload[0].value !== 1 ? "s" : ""}</p>
+    </div>
+  );
+}
+
+/* ─── Status badge ─── */
+function StatusBadge({ status }: { status: string }) {
+  const map: Record<string, string> = {
+    completed: "tf-status-done",
+    in_progress: "tf-status-progress",
+    pending: "tf-status-pending",
+  };
+  const label: Record<string, string> = {
+    completed: "Done", in_progress: "In Progress", pending: "Pending"
+  };
+  return <span className={map[status] || map.pending}>{label[status] || status}</span>;
+}
+
+/* ─── Main Dashboard ─── */
 export default function Dashboard() {
   const { user } = useAuth();
   const { data: tasks, isLoading } = useTasks();
+  const [activeTab, setActiveTab] = useState<'my' | 'all'>('my');
 
-  if (isLoading) {
-    return <DashboardSkeleton />;
-  }
+  if (isLoading) return <DashboardSkeleton />;
 
-  const completed = tasks?.filter(t => t.status === 'completed').length || 0;
-  const inProgress = tasks?.filter(t => t.status === 'in_progress').length || 0;
-  const pending = tasks?.filter(t => t.status === 'pending').length || 0;
-  const total = tasks?.length || 0;
+  const displayedTasks = tasks?.filter(t => activeTab === 'all' || t.assignedToId === user?.id) || [];
 
-  // Chart data
-  const data = [
-    { name: 'Pending', value: pending, color: '#94a3b8' },
-    { name: 'In Progress', value: inProgress, color: '#6366f1' },
-    { name: 'Completed', value: completed, color: '#22c55e' },
+  const completed  = displayedTasks.filter(t => t.status === "completed").length  || 0;
+  const inProgress = displayedTasks.filter(t => t.status === "in_progress").length || 0;
+  const pending    = displayedTasks.filter(t => t.status === "pending").length     || 0;
+  const total      = displayedTasks.length || 0;
+  const completion = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+  const chartData = [
+    { name: "Pending",     value: pending,    color: "#e5e7eb" },
+    { name: "In Progress", value: inProgress, color: "#111827" },
+    { name: "Completed",   value: completed,  color: "#6b7280" },
   ];
 
-  return (
-    <div className="min-h-screen bg-background flex">
-      <Sidebar />
-      <main className="flex-1 md:ml-64 lg:ml-72 p-8 overflow-y-auto">
-        <header className="mb-8">
-          <h1 className="text-3xl font-bold font-heading">
-            Welcome, {user?.firstName || user?.email?.split('@')[0] || 'User'} 👋
-          </h1>
-          <p className="text-muted-foreground mt-2">
-            Here's what's happening with your projects today.
-          </p>
-        </header>
+  const displayName =
+    user?.firstName ? user.firstName :
+    user?.email?.split("@")[0] || "there";
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <StatCard
-            title="Total Tasks"
-            value={total}
-            icon={TrendingUp}
-            className="border-l-4 border-l-primary"
-          />
-          <StatCard
-            title="Completed"
-            value={completed}
-            icon={CheckCircle2}
-            className="border-l-4 border-l-green-500"
-          />
-          <StatCard
-            title="In Progress"
-            value={inProgress}
-            icon={Clock}
-            className="border-l-4 border-l-indigo-500"
-          />
-          <StatCard
-            title="Pending"
-            value={pending}
-            icon={AlertCircle}
-            className="border-l-4 border-l-slate-400"
-          />
+  return (
+    <div style={{ display: "flex", minHeight: "100vh", background: "#f9fafb", fontFamily: "Inter, sans-serif" }}>
+      <Sidebar />
+
+      <main style={{ flex: 1, marginLeft: 256, overflowY: "auto", minHeight: "100vh" }}>
+
+        {/* ── Top bar ── */}
+        <div style={{
+          position: "sticky", top: 0, zIndex: 20,
+          background: "rgba(249,250,251,0.90)",
+          backdropFilter: "blur(12px)",
+          borderBottom: "1px solid #e5e7eb",
+          padding: "0 32px",
+          height: 64,
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+        }}>
+          <p style={{ fontSize: 14, fontWeight: 600, color: "#111827" }}>Dashboard</p>
+          <Link href="/tasks">
+            <button
+              id="btn-new-task"
+              className="tf-btn-primary"
+              style={{ padding: "8px 16px", fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}
+            >
+              <Plus style={{ width: 14, height: 14 }} />
+              New Task
+            </button>
+          </Link>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Chart Section */}
-          <Card className="shadow-md border-border/50">
-            <CardHeader>
-              <CardTitle>Task Status Overview</CardTitle>
-            </CardHeader>
-            <CardContent className="h-[300px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data}>
-                  <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-                  <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
-                  <Tooltip 
-                    cursor={{fill: 'transparent'}}
-                    contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+        <div style={{ padding: "40px 32px", maxWidth: 1200 }}>
+
+          {/* ── Header ── */}
+          <motion.div
+            style={{ marginBottom: 36 }}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+          >
+            <h1 style={{ fontSize: 26, fontWeight: 800, color: "#111827", letterSpacing: "-0.03em", marginBottom: 4 }}>
+              {getGreeting(displayName)} 👋
+            </h1>
+            <p style={{ fontSize: 14, color: "#6b7280", marginBottom: 20 }}>
+              Here's what's happening with your projects today.
+            </p>
+
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                onClick={() => setActiveTab('my')}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: 8,
+                  fontSize: 14,
+                  fontWeight: 600,
+                  background: activeTab === 'my' ? '#111827' : '#fff',
+                  color: activeTab === 'my' ? '#fff' : '#6b7280',
+                  border: activeTab === 'my' ? '1px solid #111827' : '1px solid #e5e7eb',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s'
+                }}
+              >
+                My Tasks
+              </button>
+              <button
+                onClick={() => setActiveTab('all')}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: 8,
+                  fontSize: 14,
+                  fontWeight: 600,
+                  background: activeTab === 'all' ? '#111827' : '#fff',
+                  color: activeTab === 'all' ? '#fff' : '#6b7280',
+                  border: activeTab === 'all' ? '1px solid #111827' : '1px solid #e5e7eb',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s'
+                }}
+              >
+                All Tasks
+              </button>
+            </div>
+          </motion.div>
+
+          {/* ── Progress bar ── */}
+          {total > 0 && (
+            <motion.div
+              style={{
+                background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12,
+                padding: "20px 24px", marginBottom: 28, display: "flex", alignItems: "center", gap: 20,
+              }}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.05 }}
+            >
+              <div style={{ flex: 1 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>Overall completion</span>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: "#111827" }}>{completion}%</span>
+                </div>
+                <div className="tf-progress-bar">
+                  <motion.div
+                    className="tf-progress-fill"
+                    initial={{ width: 0 }}
+                    animate={{ width: `${completion}%` }}
+                    transition={{ duration: 1, delay: 0.3, ease: "easeOut" }}
                   />
-                  <Bar dataKey="value" radius={[4, 4, 0, 0]}>
-                    {data.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
+                </div>
+              </div>
+              <div style={{ fontSize: 13, color: "#6b7280", flexShrink: 0 }}>
+                {completed} / {total} tasks
+              </div>
+            </motion.div>
+          )}
+
+          {/* ── Stat Grid ── */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16, marginBottom: 28 }}>
+            <StatCard label="Total Tasks"  value={total}      icon={TrendingUp}  iconBg="#f3f4f6"  iconColor="#111827" />
+            <StatCard label="Completed"    value={completed}  icon={CheckCircle2} iconBg="#dcfce7"  iconColor="#15803d" trend={`${completion}%`} />
+            <StatCard label="In Progress"  value={inProgress} icon={Clock}        iconBg="#fef9c3"  iconColor="#a16207" />
+            <StatCard label="Pending"      value={pending}    icon={AlertCircle}  iconBg="#f3f4f6"  iconColor="#6b7280" />
+          </div>
+
+          {/* ── Chart + Activity ── */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+
+            {/* Bar Chart */}
+            <motion.div
+              style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 24 }}
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.15 }}
+            >
+              <div style={{ marginBottom: 20 }}>
+                <h2 style={{ fontSize: 15, fontWeight: 700, color: "#111827", letterSpacing: "-0.01em", marginBottom: 4 }}>
+                  Task Overview
+                </h2>
+                <p style={{ fontSize: 13, color: "#9ca3af" }}>Status distribution</p>
+              </div>
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart data={chartData} barSize={40}>
+                  <XAxis dataKey="name" axisLine={false} tickLine={false}
+                    tick={{ fontSize: 12, fill: "#9ca3af", fontFamily: "Inter, sans-serif" }} />
+                  <YAxis axisLine={false} tickLine={false} allowDecimals={false}
+                    tick={{ fontSize: 12, fill: "#9ca3af", fontFamily: "Inter, sans-serif" }} />
+                  <Tooltip content={<ChartTooltip />} cursor={{ fill: "rgba(17,24,39,0.03)", radius: 6 }} />
+                  <Bar dataKey="value" radius={[6, 6, 3, 3]}>
+                    {chartData.map((d, i) => <Cell key={i} fill={d.color} />)}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
-            </CardContent>
-          </Card>
+            </motion.div>
 
-          {/* Recent Tasks */}
-          <Card className="shadow-md border-border/50">
-            <CardHeader>
-              <CardTitle>Recent Activity</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {tasks?.slice(0, 5).map((task) => (
-                  <div key={task.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
-                    <div>
-                      <p className="font-medium text-sm">{task.title}</p>
-                      <p className="text-xs text-muted-foreground">Due: {task.dueDate ? new Date(task.dueDate).toLocaleDateString() : 'No date'}</p>
+            {/* Recent Activity */}
+            <motion.div
+              style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 24 }}
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.22 }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
+                <div>
+                  <h2 style={{ fontSize: 15, fontWeight: 700, color: "#111827", letterSpacing: "-0.01em", marginBottom: 4 }}>
+                    Recent Tasks
+                  </h2>
+                  <p style={{ fontSize: 13, color: "#9ca3af" }}>Latest updates</p>
+                </div>
+                <Link href="/tasks">
+                  <button
+                    id="btn-view-all"
+                    style={{ fontSize: 13, fontWeight: 600, color: "#111827", background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 4, fontFamily: "Inter, sans-serif" }}
+                  >
+                    View all <ArrowRight style={{ width: 12, height: 12 }} />
+                  </button>
+                </Link>
+              </div>
+
+              <div>
+                {displayedTasks && displayedTasks.length > 0 ? displayedTasks.slice(0, 6).map((task, i) => {
+                  const isOverdue = task.dueDate && new Date(task.dueDate) < new Date() && task.status !== 'completed';
+                  return (
+                  <motion.div
+                    key={task.id}
+                    className="tf-table-row"
+                    style={{ display: "flex", alignItems: "center", justifyItems: "center", justifyContent: "space-between", padding: "10px 0" }}
+                    initial={{ opacity: 0, x: 8 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: 0.25 + i * 0.05 }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                      <div style={{
+                        width: 7, height: 7, borderRadius: "50%", flexShrink: 0,
+                        background: task.status === "completed" ? "#22c55e" : task.status === "in_progress" ? "#111827" : "#d1d5db",
+                      }} />
+                      <div style={{ minWidth: 0 }}>
+                        <p style={{ fontSize: 13, fontWeight: 500, color: "#111827", fontFamily: "Inter, sans-serif", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 180, display: "flex", alignItems: "center" }}>
+                          {task.title}
+                          {isOverdue && (
+                            <span style={{ fontSize: 10, background: '#fee2e2', color: '#ef4444', padding: '2px 6px', borderRadius: 4, marginLeft: 8, fontWeight: 600 }}>
+                              Overdue
+                            </span>
+                          )}
+                        </p>
+                        <p style={{ fontSize: 12, color: "#9ca3af", fontFamily: "Inter, sans-serif" }}>
+                          {task.dueDate ? `Due ${new Date(task.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : task.category || "—"}
+                        </p>
+                      </div>
                     </div>
                     <StatusBadge status={task.status} />
+                  </motion.div>
+                )}) : (
+                  <div style={{ textAlign: "center", padding: "40px 0" }}>
+                    <CheckCircle2 style={{ width: 32, height: 32, color: "#d1d5db", margin: "0 auto 12px" }} />
+                    <p style={{ fontSize: 14, color: "#6b7280", fontFamily: "Inter, sans-serif", marginBottom: 16 }}>No tasks yet</p>
+                    <Link href="/tasks">
+                      <button id="btn-create-task" className="tf-btn-primary" style={{ fontSize: 13, padding: "8px 16px" }}>
+                        + Create Task
+                      </button>
+                    </Link>
                   </div>
-                ))}
-                {(!tasks || tasks.length === 0) && (
-                  <p className="text-center text-muted-foreground text-sm py-4">No recent activity.</p>
                 )}
               </div>
-            </CardContent>
-          </Card>
+            </motion.div>
+
+          </div>
         </div>
       </main>
     </div>
   );
 }
 
-function StatCard({ title, value, icon: Icon, className }: any) {
-  return (
-    <Card className={cn("shadow-sm hover:shadow-md transition-shadow", className)}>
-      <CardContent className="p-6 flex items-center justify-between">
-        <div>
-          <p className="text-sm font-medium text-muted-foreground">{title}</p>
-          <h3 className="text-2xl font-bold mt-2">{value}</h3>
-        </div>
-        <div className="p-3 bg-muted rounded-full">
-          <Icon className="w-5 h-5 text-foreground/70" />
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function StatusBadge({ status }: { status: string }) {
-  const styles: Record<string, string> = {
-    completed: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
-    in_progress: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400",
-    pending: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-400",
-  };
-  
-  const labels: Record<string, string> = {
-    completed: "Completed",
-    in_progress: "In Progress",
-    pending: "Pending",
-  };
-
-  return (
-    <span className={cn("px-2.5 py-0.5 rounded-full text-xs font-medium", styles[status] || styles.pending)}>
-      {labels[status] || status}
-    </span>
-  );
-}
-
+/* ─── Skeleton ─── */
 function DashboardSkeleton() {
   return (
-    <div className="min-h-screen bg-background flex">
-      <div className="w-64 border-r hidden md:block p-4 space-y-4">
-        <Skeleton className="h-10 w-full" />
-        <Skeleton className="h-8 w-full" />
-        <Skeleton className="h-8 w-full" />
-      </div>
-      <div className="flex-1 p-8 space-y-8">
-        <Skeleton className="h-12 w-1/3" />
-        <div className="grid grid-cols-4 gap-6">
-          {[1,2,3,4].map(i => <Skeleton key={i} className="h-32 rounded-xl" />)}
+    <div style={{ display: "flex", minHeight: "100vh", background: "#f9fafb" }}>
+      <div style={{ width: 256, background: "#111827", flexShrink: 0 }} />
+      <div style={{ flex: 1, padding: "40px 32px" }}>
+        <Skeleton className="h-8 w-48 mb-8 rounded-lg" />
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 16, marginBottom: 24 }}>
+          {[1,2,3,4].map(i => <Skeleton key={i} className="h-28 rounded-xl" />)}
         </div>
-        <Skeleton className="h-[400px] w-full rounded-xl" />
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+          <Skeleton className="h-72 rounded-xl" />
+          <Skeleton className="h-72 rounded-xl" />
+        </div>
       </div>
     </div>
   );

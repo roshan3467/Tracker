@@ -2,7 +2,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertTaskSchema } from "@shared/schema";
 import { type InsertTask } from "@shared/schema";
-import { useCreateTask, useUpdateTask, useUsers, useCategories, useCreateCategory } from "@/hooks/use-tasks";
+import { useCreateTask, useUpdateTask, useUsers, useCategories, useCreateCategory, useTeams, useTeam } from "@/hooks/use-tasks";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +23,8 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { z } from "zod";
 import {
   Select,
   SelectContent,
@@ -53,17 +55,17 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
   const [showManualCategory, setShowManualCategory] = useState(false);
   const [manualCategory, setManualCategory] = useState("");
 
-  const form = useForm<InsertTask>({
-    resolver: zodResolver(insertTaskSchema),
+  const form = useForm<InsertTask & { sendEmail?: boolean }>({
+    resolver: zodResolver(insertTaskSchema.extend({ sendEmail: z.boolean().optional() })),
     defaultValues: {
       title: "",
       description: "",
       status: "pending",
       priority: "medium",
       category: "bootcamps",
-      assignedToId: user?.id || "",
-      assignedById: user?.id || "",
-      dueDate: undefined,
+      assignedToId: user?.id || "none",
+      teamId: undefined,
+      sendEmail: true,
     },
   });
 
@@ -76,8 +78,9 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
         status: task.status,
         priority: task.priority || "medium",
         category: task.category,
-        assignedToId: task.assignedToId || user?.id,
-        assignedById: task.assignedById || user?.id,
+        assignedToId: task.assignedToId || "none",
+        teamId: task.teamId || undefined,
+        sendEmail: true,
         dueDate: task.dueDate ? new Date(task.dueDate) : undefined,
       });
     } else {
@@ -87,14 +90,15 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
         status: "pending",
         priority: "medium",
         category: "bootcamps",
-        assignedToId: user?.id,
-        assignedById: user?.id,
+        assignedToId: user?.id || "none",
+        teamId: undefined,
+        sendEmail: true,
         dueDate: undefined,
       });
     }
   }, [task, open, user, form]);
 
-  const onSubmit = async (data: InsertTask) => {
+  const onSubmit = async (data: InsertTask & { sendEmail?: boolean }) => {
     // If a manual category was entered, save it first
     if (showManualCategory && manualCategory.trim()) {
       await createCategory.mutateAsync(manualCategory.trim());
@@ -106,11 +110,19 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
       data.assignedById = user?.id;
     }
 
+    // Map unassigned or empty fields to null
+    const sanitizedData = {
+      ...data,
+      assignedToId: (data.assignedToId === "none" || data.assignedToId === "" || !data.assignedToId) ? null : data.assignedToId,
+      teamId: (data.teamId === undefined || (data.teamId as any) === "none") ? null : Number(data.teamId),
+    };
+
     try {
       if (task) {
-        await updateTask.mutateAsync({ id: task.id, data });
+        const { sendEmail, ...updatePayload } = sanitizedData;
+        await updateTask.mutateAsync({ id: task.id, data: updatePayload });
       } else {
-        await createTask.mutateAsync(data);
+        await createTask.mutateAsync(sanitizedData);
       }
       onOpenChange(false);
       setShowManualCategory(false);
@@ -134,6 +146,14 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
     ...defaultCategories,
     ...(dbCategories?.map((c: any) => c.name) || [])
   ]));
+
+  const { data: teams } = useTeams();
+  const selectedTeamId = form.watch("teamId");
+  const { data: selectedTeamData } = useTeam(selectedTeamId || 0);
+
+  const availableUsers = selectedTeamId && selectedTeamData 
+    ? users?.filter(u => selectedTeamData.members.some((m: any) => m.userId === u.id))
+    : users;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -251,21 +271,27 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
             <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
-                name="assignedToId"
+                name="teamId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Assigned To</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value || ""}>
+                    <FormLabel>Team</FormLabel>
+                    <Select 
+                      onValueChange={(v) => {
+                        const val = v === "none" ? undefined : parseInt(v, 10);
+                        field.onChange(val);
+                        form.setValue("assignedToId", ""); // Reset assignee when team changes
+                      }} 
+                      value={field.value?.toString() || "none"}
+                    >
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Select member" />
+                          <SelectValue placeholder="Select team" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {users?.map((u) => (
-                          <SelectItem key={u.id} value={u.id}>
-                            {u.firstName || u.email?.split('@')[0] || 'Unknown'} {u.lastName || ''}
-                          </SelectItem>
+                        <SelectItem value="none">No Team</SelectItem>
+                        {teams?.map((t: any) => (
+                          <SelectItem key={t.id} value={t.id.toString()}>{t.name}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -276,18 +302,19 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
 
               <FormField
                 control={form.control}
-                name="assignedById"
+                name="assignedToId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Assigned By</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value || ""}>
+                    <FormLabel>Assign To</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value || "none"}>
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select member" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {users?.map((u) => (
+                        <SelectItem value="none">Unassigned</SelectItem>
+                        {availableUsers?.map((u) => (
                           <SelectItem key={u.id} value={u.id}>
                             {u.firstName || u.email?.split('@')[0] || 'Unknown'} {u.lastName || ''}
                           </SelectItem>
@@ -380,6 +407,29 @@ export function TaskDialog({ open, onOpenChange, task }: TaskDialogProps) {
                     />
                   </FormControl>
                   <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="sendEmail"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                  <FormControl>
+                    <Checkbox
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                  <div className="space-y-1 leading-none">
+                    <FormLabel>
+                      Send email notification
+                    </FormLabel>
+                    <DialogDescription>
+                      Notify the assigned member or all team members via email.
+                    </DialogDescription>
+                  </div>
                 </FormItem>
               )}
             />

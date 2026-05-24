@@ -3,17 +3,22 @@ import {
   tasks,
   categories,
   users,
+  teams,
+  teamMembers,
   type Task,
   type InsertTask,
   type UpdateTaskRequest,
   type User,
-  type Category
+  type Category,
+  type Team,
+  type InsertTeam,
+  type TeamMember
 } from "@shared/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and } from "drizzle-orm";
 
 export interface IStorage {
   // Tasks
-  getTasks(filters?: { search?: string; category?: string; status?: string; assignedToId?: string }): Promise<Task[]>;
+  getTasks(filters?: { search?: string; category?: string; status?: string; assignedToId?: string; teamId?: number }): Promise<Task[]>;
   getTask(id: number): Promise<Task | undefined>;
   createTask(task: InsertTask): Promise<Task>;
   updateTask(id: number, updates: UpdateTaskRequest): Promise<Task>;
@@ -27,19 +32,32 @@ export interface IStorage {
   // Categories
   getCategories(): Promise<Category[]>;
   createCategory(name: string): Promise<Category>;
+
+  // Teams
+  getTeams(): Promise<Team[]>;
+  getTeam(id: number): Promise<Team | undefined>;
+  createTeam(team: InsertTeam): Promise<Team>;
+  
+  // Team Members
+  getTeamMembers(teamId: number): Promise<TeamMember[]>;
+  addTeamMember(teamId: number, userId: string, role?: string): Promise<TeamMember>;
+  removeTeamMember(teamId: number, userId: string): Promise<void>;
+  getUserTeams(userId: string): Promise<Team[]>;
 }
 
 export class DatabaseStorage implements IStorage {
-  async getTasks(filters?: { search?: string; category?: string; status?: string; assignedToId?: string }): Promise<Task[]> {
-    let query = db.select().from(tasks).orderBy(desc(tasks.createdAt));
+  async getTasks(filters?: { search?: string; category?: string; status?: string; assignedToId?: string; teamId?: number }): Promise<Task[]> {
+    const conditions = [];
+    if (filters?.assignedToId) conditions.push(eq(tasks.assignedToId, filters.assignedToId));
+    if (filters?.teamId) conditions.push(eq(tasks.teamId, filters.teamId));
+    if (filters?.category) conditions.push(eq(tasks.category, filters.category));
+    if (filters?.status) conditions.push(eq(tasks.status, filters.status));
     
-    // In a real app, we would add where clauses here based on filters
-    // For MVP, we can filter in memory or add simple eq checks if needed
-    // But since Drizzle query building is chainable, let's keep it simple for now and return all
-    // or implement basic filtering if strictly required.
-    // For now, let's just return all and let frontend filter or basic DB filtering:
+    if (conditions.length > 0) {
+      return await db.select().from(tasks).where(and(...conditions)).orderBy(desc(tasks.createdAt));
+    }
     
-    return await query;
+    return await db.select().from(tasks).orderBy(desc(tasks.createdAt));
   }
 
   async getTask(id: number): Promise<Task | undefined> {
@@ -88,6 +106,46 @@ export class DatabaseStorage implements IStorage {
       return existing;
     }
     return newCategory;
+  }
+
+  async getTeams(): Promise<Team[]> {
+    return await db.select().from(teams);
+  }
+
+  async getTeam(id: number): Promise<Team | undefined> {
+    const [team] = await db.select().from(teams).where(eq(teams.id, id));
+    return team;
+  }
+
+  async createTeam(team: InsertTeam): Promise<Team> {
+    const [newTeam] = await db.insert(teams).values(team).returning();
+    return newTeam;
+  }
+
+  async getTeamMembers(teamId: number): Promise<TeamMember[]> {
+    return await db.select().from(teamMembers).where(eq(teamMembers.teamId, teamId));
+  }
+
+  async addTeamMember(teamId: number, userId: string, role: string = "member"): Promise<TeamMember> {
+    const [member] = await db.insert(teamMembers).values({ teamId, userId, role }).returning();
+    return member;
+  }
+
+  async removeTeamMember(teamId: number, userId: string): Promise<void> {
+    await db.delete(teamMembers).where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId)));
+  }
+
+  async getUserTeams(userId: string): Promise<Team[]> {
+    const userTeams = await db.select({
+      id: teams.id,
+      name: teams.name,
+      description: teams.description,
+      createdAt: teams.createdAt
+    })
+    .from(teamMembers)
+    .innerJoin(teams, eq(teamMembers.teamId, teams.id))
+    .where(eq(teamMembers.userId, userId));
+    return userTeams as Team[];
   }
 }
 

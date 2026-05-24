@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { insertTaskSchema, tasks, users } from './schema';
+import { insertTaskSchema, tasks, users, teams, teamMembers, insertTeamSchema } from './schema';
 
 export const errorSchemas = {
   validation: z.object({
@@ -24,6 +24,7 @@ export const api = {
         category: z.string().optional(),
         status: z.string().optional(),
         assignedToId: z.string().optional(),
+        teamId: z.coerce.number().optional(),
       }).optional(),
       responses: {
         200: z.array(z.custom<typeof tasks.$inferSelect>()),
@@ -32,7 +33,7 @@ export const api = {
     create: {
       method: 'POST' as const,
       path: '/api/tasks',
-      input: insertTaskSchema,
+      input: insertTaskSchema.extend({ sendEmail: z.boolean().optional() }),
       responses: {
         201: z.custom<typeof tasks.$inferSelect>(),
         400: errorSchemas.validation,
@@ -89,6 +90,13 @@ export const api = {
       responses: {
         204: z.void(),
       }
+    },
+    tasks: {
+      method: 'GET' as const,
+      path: '/api/users/:id/tasks',
+      responses: {
+        200: z.array(z.custom<typeof tasks.$inferSelect>()),
+      }
     }
   },
   categories: {
@@ -105,6 +113,51 @@ export const api = {
       input: z.object({ name: z.string() }),
       responses: {
         201: z.object({ id: z.number(), name: z.string() }),
+      }
+    }
+  },
+  teams: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/teams',
+      responses: {
+        200: z.array(z.custom<typeof teams.$inferSelect>()),
+      }
+    },
+    get: {
+      method: 'GET' as const,
+      path: '/api/teams/:id',
+      responses: {
+        200: z.object({
+          team: z.custom<typeof teams.$inferSelect>(),
+          members: z.array(z.custom<typeof teamMembers.$inferSelect>())
+        }),
+        404: errorSchemas.notFound,
+      }
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/teams',
+      input: insertTeamSchema,
+      responses: {
+        201: z.custom<typeof teams.$inferSelect>(),
+        400: errorSchemas.validation,
+      }
+    },
+    addMember: {
+      method: 'POST' as const,
+      path: '/api/teams/:id/members',
+      input: z.object({ userId: z.string(), role: z.string().optional() }),
+      responses: {
+        201: z.custom<typeof teamMembers.$inferSelect>(),
+        400: errorSchemas.validation,
+      }
+    },
+    removeMember: {
+      method: 'DELETE' as const,
+      path: '/api/teams/:id/members/:userId',
+      responses: {
+        204: z.void(),
       }
     }
   }
