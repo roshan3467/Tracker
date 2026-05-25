@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@400;500;600;700;800;900&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -57,7 +57,7 @@
     --tf-surface: #eff6ff;
 
     --font-sans: 'Inter', sans-serif;
-    --font-heading: 'Inter', sans-serif;
+    --font-heading: 'Outfit', sans-serif;
   }
 }
 
@@ -84,7 +84,7 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Inter', sans-serif;
+    font-family: 'Outfit', sans-serif;
     font-weight: 700;
     color: #111827;
     letter-spacing: -0.02em;
@@ -181,20 +181,20 @@
   border-color: #d1d5db;
 }
 
-/* ── Hero headline — Inter 900, 64px, tight tracking ── */
+/* ── Hero headline — Outfit 900, 64px, tight tracking ── */
 .tf-hero-headline {
-  font-family: 'Inter', sans-serif;
-  font-weight: 900;
+  font-family: 'Outfit', sans-serif;
+  font-weight: 700;
   font-size: clamp(40px, 5.5vw, 64px);
   line-height: 1.05;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   color: #111827;
   text-align: center;
 }
 
 /* ── Section headline 36px ── */
 .tf-section-headline {
-  font-family: 'Inter', sans-serif;
+  font-family: 'Outfit', sans-serif;
   font-weight: 800;
   font-size: clamp(28px, 3vw, 36px);
   line-height: 1.1;
@@ -453,3 +453,13 @@
   background: #111827;
   transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+/* ── Hover Lift Animation ── */
+.hover-lift {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.hover-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 25px -5px rgba(17, 24, 39, 0.08), 0 8px 16px -6px rgba(17, 24, 39, 0.04);
+}
+

@@ -135,34 +135,57 @@ export function Sidebar() {
   return (
     <>
       {/* Desktop */}
-      <aside style={{
-        width: 256, flexShrink: 0,
-        position: "fixed", insetY: 0, left: 0, top: 0, bottom: 0,
-        zIndex: 30, background: "#111827",
-      }}>
+      <aside 
+        className="hidden md:block"
+        style={{
+          width: 256, flexShrink: 0,
+          position: "fixed", top: 0, bottom: 0, left: 0,
+          zIndex: 30, background: "#111827",
+        }}
+      >
         <NavContent pathname={location} />
       </aside>
 
-      {/* Mobile */}
-      <div style={{ position: "fixed", top: 12, left: 12, zIndex: 40 }} className="md:hidden">
-        <Sheet open={open} onOpenChange={setOpen}>
-          <SheetTrigger asChild>
-            <button
-              id="btn-mobile-menu"
-              style={{
-                width: 36, height: 36, borderRadius: 8, border: "1px solid rgba(255,255,255,0.12)",
-                background: "#111827", color: "#ffffff", display: "flex",
-                alignItems: "center", justifyContent: "center", cursor: "pointer",
-              }}
-            >
-              <Menu style={{ width: 16, height: 16 }} />
-            </button>
-          </SheetTrigger>
-          <SheetContent side="left" style={{ padding: 0, width: 256, border: "none" }}>
-            <NavContent pathname={location} onNavigate={() => setOpen(false)} />
-          </SheetContent>
-        </Sheet>
-      </div>
+      {/* Mobile Header Bar */}
+      <header 
+        className="md:hidden fixed top-0 left-0 right-0 h-16 bg-[#111827] text-white flex items-center justify-between px-4 z-40 border-b border-gray-800"
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger asChild>
+              <button
+                id="btn-mobile-menu"
+                style={{
+                  width: 40, height: 40, borderRadius: 8, border: "1px solid rgba(255,255,255,0.12)",
+                  background: "#1f2937", color: "#ffffff", display: "flex",
+                  alignItems: "center", justifyContent: "center", cursor: "pointer",
+                }}
+              >
+                <Menu style={{ width: 20, height: 20 }} />
+              </button>
+            </SheetTrigger>
+            <SheetContent side="left" style={{ padding: 0, width: 256, border: "none" }} className="bg-[#111827]">
+              <NavContent pathname={location} onNavigate={() => setOpen(false)} />
+            </SheetContent>
+          </Sheet>
+          
+          {/* Mobile Logo */}
+          <Link href="/">
+            <div style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+              <div style={{
+                width: 28, height: 28, borderRadius: 6,
+                background: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center",
+              }}>
+                <Zap style={{ width: 14, height: 14, color: "#111827" }} />
+              </div>
+              <span style={{ fontSize: 16, fontWeight: 700, color: "#ffffff", fontFamily: "Inter, sans-serif" }}>
+                TaskFlow
+              </span>
+            </div>
+          </Link>
+        </div>
+      </header>
     </>
   );
 }
+

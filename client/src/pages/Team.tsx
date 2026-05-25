@@ -34,7 +34,7 @@ export default function Team() {
   return (
     <div className="min-h-screen bg-background flex">
       <Sidebar />
-      <main className="flex-1 md:ml-64 lg:ml-72 p-8 overflow-y-auto">
+      <main className="flex-1 md:ml-64 lg:ml-72 pt-20 pb-8 px-4 md:p-8 overflow-y-auto">
         <header className="mb-8 flex flex-col md:flex-row justify-between md:items-end gap-4">
           <div>
             <h1 className="text-3xl font-bold font-heading">Teams</h1>
@@ -78,7 +78,7 @@ export default function Team() {
           </Card>
         ) : (
           <div className="space-y-8">
-            {teams?.map(team => (
+            {teams?.map((team: any) => (
               <TeamSection key={team.id} team={team} users={users || []} />
             ))}
           </div>

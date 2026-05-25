@@ -139,7 +139,7 @@ export default function TaskList() {
       Papa.parse(file, {
         header: true,
         skipEmptyLines: true,
-        complete: async (results) => {
+        complete: async (results: any) => {
           processImportData(results.data);
         }
       });
@@ -248,7 +248,7 @@ export default function TaskList() {
   return (
     <div className="min-h-screen bg-background flex">
       <Sidebar />
-      <main className="flex-1 md:ml-64 lg:ml-72 p-8 overflow-y-auto">
+      <main className="flex-1 md:ml-64 lg:ml-72 pt-20 pb-8 px-4 md:p-8 overflow-y-auto">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
           <div>
             <h1 className="text-3xl font-bold font-heading">Tasks</h1>
@@ -295,7 +295,7 @@ export default function TaskList() {
         </div>
 
         {/* Tasks Table */}
-        <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
+        <div className="bg-card rounded-xl border shadow-sm overflow-x-auto">
           <Table>
             <TableHeader className="sticky top-0 bg-card z-10">
               <TableRow className="bg-muted/30 hover:bg-muted/30">

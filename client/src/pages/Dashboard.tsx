@@ -42,7 +42,7 @@ function StatCard({ label, value, icon: Icon, iconBg, iconColor, trend }: {
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-      className="tf-stat-card"
+      className="tf-stat-card hover-lift"
     >
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 16 }}>
         <div style={{ width: 36, height: 36, borderRadius: 8, background: iconBg, display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -118,18 +118,16 @@ export default function Dashboard() {
     <div style={{ display: "flex", minHeight: "100vh", background: "#f9fafb", fontFamily: "Inter, sans-serif" }}>
       <Sidebar />
 
-      <main style={{ flex: 1, marginLeft: 256, overflowY: "auto", minHeight: "100vh" }}>
+      <main className="flex-1 md:ml-64 pt-16 md:pt-0 overflow-y-auto min-h-screen">
 
         {/* ── Top bar ── */}
-        <div style={{
-          position: "sticky", top: 0, zIndex: 20,
-          background: "rgba(249,250,251,0.90)",
-          backdropFilter: "blur(12px)",
-          borderBottom: "1px solid #e5e7eb",
-          padding: "0 32px",
-          height: 64,
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-        }}>
+        <div 
+          className="sticky top-16 md:top-0 z-20 flex items-center justify-between border-b border-[#e5e7eb] px-4 md:px-8 bg-opacity-90 backdrop-blur-md"
+          style={{
+            background: "rgba(249,250,251,0.90)",
+            height: 64,
+          }}
+        >
           <p style={{ fontSize: 14, fontWeight: 600, color: "#111827" }}>Dashboard</p>
           <Link href="/tasks">
             <button
@@ -143,7 +141,7 @@ export default function Dashboard() {
           </Link>
         </div>
 
-        <div style={{ padding: "40px 32px", maxWidth: 1200 }}>
+        <div className="py-8 px-4 md:px-8 max-w-[1200px]" style={{ margin: "0 auto", width: "100%" }}>
 
           {/* ── Header ── */}
           <motion.div
@@ -198,9 +196,10 @@ export default function Dashboard() {
           {/* ── Progress bar ── */}
           {total > 0 && (
             <motion.div
+              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 sm:gap-5"
               style={{
                 background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12,
-                padding: "20px 24px", marginBottom: 28, display: "flex", alignItems: "center", gap: 20,
+                padding: "20px 24px", marginBottom: 28,
               }}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -235,7 +234,7 @@ export default function Dashboard() {
           </div>
 
           {/* ── Chart + Activity ── */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
 
             {/* Bar Chart */}
             <motion.div
@@ -346,13 +345,13 @@ export default function Dashboard() {
 function DashboardSkeleton() {
   return (
     <div style={{ display: "flex", minHeight: "100vh", background: "#f9fafb" }}>
-      <div style={{ width: 256, background: "#111827", flexShrink: 0 }} />
-      <div style={{ flex: 1, padding: "40px 32px" }}>
+      <div className="hidden md:block" style={{ width: 256, background: "#111827", flexShrink: 0 }} />
+      <div className="flex-1 md:ml-64 pt-20 pb-8 px-4 md:p-8">
         <Skeleton className="h-8 w-48 mb-8 rounded-lg" />
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 16, marginBottom: 24 }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           {[1,2,3,4].map(i => <Skeleton key={i} className="h-28 rounded-xl" />)}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <Skeleton className="h-72 rounded-xl" />
           <Skeleton className="h-72 rounded-xl" />
         </div>

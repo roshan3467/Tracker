@@ -1,6 +1,7 @@
 import { useParams, Link } from "wouter";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { useUserTasks, useUsers } from "@/hooks/use-tasks";
+import { type Task } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
@@ -18,16 +19,16 @@ export default function MemberDetail() {
     return (
       <div className="min-h-screen bg-background flex">
         <Sidebar />
-        <main className="flex-1 md:ml-64 lg:ml-72 p-8 flex items-center justify-center text-muted-foreground">
+        <main className="flex-1 md:ml-64 lg:ml-72 pt-20 pb-8 px-4 md:p-8 flex items-center justify-center text-muted-foreground">
           Loading user details...
         </main>
       </div>
     );
   }
 
-  const completedTasks = tasks?.filter(t => t.status === 'completed') || [];
-  const pendingTasks = tasks?.filter(t => t.status !== 'completed') || [];
-  const overdueTasks = pendingTasks.filter(t => t.dueDate && new Date(t.dueDate) < new Date());
+  const completedTasks = tasks?.filter((t: Task) => t.status === 'completed') || [];
+  const pendingTasks = tasks?.filter((t: Task) => t.status !== 'completed') || [];
+  const overdueTasks = pendingTasks.filter((t: Task) => t.dueDate && new Date(t.dueDate) < new Date());
   
   const totalTasks = tasks?.length || 0;
   const progress = totalTasks === 0 ? 0 : Math.round((completedTasks.length / totalTasks) * 100);
@@ -35,7 +36,7 @@ export default function MemberDetail() {
   return (
     <div className="min-h-screen bg-background flex">
       <Sidebar />
-      <main className="flex-1 md:ml-64 lg:ml-72 p-8 overflow-y-auto">
+      <main className="flex-1 md:ml-64 lg:ml-72 pt-20 pb-8 px-4 md:p-8 overflow-y-auto">
         <div className="mb-6">
           <Link href="/team" className="flex items-center text-sm text-muted-foreground hover:text-primary transition-colors w-max">
             <ArrowLeft className="h-4 w-4 mr-1" /> Back to Team
@@ -101,7 +102,7 @@ export default function MemberDetail() {
           </Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {tasks?.map(task => (
+            {tasks?.map((task: Task) => (
               <Card key={task.id} className="hover:shadow-md transition-shadow">
                 <CardHeader className="pb-2">
                   <div className="flex justify-between items-start">

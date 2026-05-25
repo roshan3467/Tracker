@@ -12,7 +12,7 @@ export default function Settings() {
   return (
     <div className="min-h-screen bg-background flex">
       <Sidebar />
-      <main className="flex-1 md:ml-64 lg:ml-72 p-8 overflow-y-auto">
+      <main className="flex-1 md:ml-64 lg:ml-72 pt-20 pb-8 px-4 md:p-8 overflow-y-auto">
         <header className="mb-8">
           <h1 className="text-3xl font-bold font-heading">Settings</h1>
           <p className="text-muted-foreground mt-1">Manage your account and preferences.</p>
@@ -26,7 +26,7 @@ export default function Settings() {
               <CardDescription>Your personal account details.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>First Name</Label>
                   <Input value={user?.firstName || ""} disabled />
